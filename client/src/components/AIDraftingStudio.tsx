@@ -43,6 +43,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   const [savedDocuments, setSavedDocuments] = useState<PrivateDocument[]>([]);
   const [savedDocumentId, setSavedDocumentId] = useState('');
   const [savedVersion, setSavedVersion] = useState(0);
+  const [compareVersionNumber, setCompareVersionNumber] = useState(0);
   const [versions, setVersions] = useState<any[]>([]);
   const [comparison, setComparison] = useState<any>(null);
   const [auditEvents, setAuditEvents] = useState<any[]>([]);
@@ -347,21 +348,25 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               </div>
               {savedVersion > 0 && <p className="text-xs text-slate-500">Current saved version: {savedVersion}</p>}
               {savedDocumentId && versions.length > 0 && <div className="flex gap-2">
-                <select className={inputClass} defaultValue="" onChange={e => setSavedVersion(Number(e.target.value))}>
+                <select className={inputClass} defaultValue="" onChange={e => setCompareVersionNumber(Number(e.target.value))}>
                   <option value="" disabled>Compare with version...</option>
                   {versions.map(v => <option key={v.version} value={v.version}>Version {v.version}</option>)}
                 </select>
-                <button onClick={() => compareVersion(savedVersion)} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>Compare</button>
+                <button onClick={() => compareVersion(compareVersionNumber)} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>Compare</button>
               </div>}
-              {comparison && <div className="text-xs border rounded-lg p-2 max-h-32 overflow-auto dark:border-slate-700">
-                <div className="font-semibold mb-1">Version {comparison.previous.version} vs current {comparison.current.version}</div>
-                <pre className="whitespace-pre-wrap">{comparison.previous.content}</pre>
+              {comparison && <div className="text-xs border rounded-lg p-2 max-h-48 overflow-auto dark:border-slate-700">
+                <div className="font-semibold mb-2">Version {comparison.previous.version} → current {comparison.current.version} · {comparison.changes?.length || 0} changed lines</div>
+                {(comparison.changes || []).slice(0, 60).map((change: any) => <div key={change.line} className="mb-2 border-b border-slate-100 dark:border-slate-800 pb-1">
+                  <div className="text-slate-500">Line {change.line}</div>
+                  {change.before && <div className="text-rose-700 dark:text-rose-300 whitespace-pre-wrap">− {change.before}</div>}
+                  {change.after && <div className="text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap">+ {change.after}</div>}
+                </div>)}
               </div>}
               {auditEvents.length > 0 && <details className="text-xs"><summary className="cursor-pointer">Audit activity ({auditEvents.length})</summary><ul className="mt-2 space-y-1">{auditEvents.map((e, i) => <li key={i}>{e.action} · {new Date(e.created_at).toLocaleString()}</li>)}</ul></details>}
             </div>}
 
             <div className="flex gap-2">
-              <button onClick={() => setMode('blank')} className={`${buttonClass} ${mode === 'blank' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>Draft from scratch</button>
+              <button onClick={() => { setMode('blank'); setTemplateId(''); setTemplateText(''); }} className={`${buttonClass} ${mode === 'blank' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>Draft from scratch</button>
               <button onClick={() => setMode('template')} className={`${buttonClass} ${mode === 'template' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>Use template</button>
             </div>
 
