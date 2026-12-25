@@ -847,6 +847,7 @@ Extraction Rules:
   const isSwitchingRef = useRef<boolean>(false);
 
   const saveDraftToBackend = (draft: DocumentDraft) => {
+    if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch('/api/drafts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...privateDraftAuthHeaders() },
@@ -855,6 +856,7 @@ Extraction Rules:
   };
 
   const deleteDraftFromBackend = (id: string) => {
+    if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch(`/api/drafts/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { ...privateDraftAuthHeaders() },
@@ -864,6 +866,7 @@ Extraction Rules:
   // Sync server & telegram drafts live
   useEffect(() => {
     const syncServerDrafts = () => {
+      if (!sessionStorage.getItem('legalassist_access_token')) return;
       fetch('/api/drafts', { headers: { ...privateDraftAuthHeaders() } })
         .then((res) => res.json())
         .then((serverDrafts: DocumentDraft[]) => {
