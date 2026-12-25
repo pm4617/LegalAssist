@@ -1471,6 +1471,7 @@ Extraction Rules:
             }
           }
         }
+      }
 
       // Update React state
       setDocumentBody(safeHtml);
@@ -1812,6 +1813,7 @@ Always include: one to fill client details, one to audit compliance, one templat
         }
       } catch (e) {
         console.warn('Backend copilot extract failed, using local facts:', e);
+      }
 
       // Merge current facts, backend facts, and explicit local key-value edits
       const mergedFacts = { ...facts, ...backendFacts, ...localFacts };
