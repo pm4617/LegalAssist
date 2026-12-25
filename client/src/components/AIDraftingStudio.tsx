@@ -74,6 +74,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       sessionStorage.removeItem('legalassist_access_token');
       sessionStorage.removeItem('legalassist_user_id');
       window.dispatchEvent(new Event('legalassist-auth-changed'));
+      setDraft(''); setPrompt(''); setTemplateText(''); setReviewNotes(''); setSavedDocumentId(''); setSavedVersion(0); setVersions([]); setAuditEvents([]); setComparison(null);
       throw new Error(data.error || 'Your session expired. Please sign in again.');
     }
     if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
@@ -120,6 +121,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     sessionStorage.removeItem('legalassist_access_token');
     sessionStorage.removeItem('legalassist_user_id');
     window.dispatchEvent(new Event('legalassist-auth-changed'));
+    setDraft(''); setPrompt(''); setTemplateText(''); setReviewNotes(''); setSavedDocumentId(''); setSavedVersion(0); setVersions([]); setAuditEvents([]); setComparison(null);
     setSavedDocuments([]);
     setSavedDocumentId('');
     setVersions([]);
@@ -157,6 +159,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
         sessionStorage.removeItem('legalassist_access_token');
         sessionStorage.removeItem('legalassist_user_id');
         window.dispatchEvent(new Event('legalassist-auth-changed'));
+        setDraft(''); setPrompt(''); setTemplateText(''); setReviewNotes(''); setSavedDocumentId(''); setSavedVersion(0); setVersions([]); setAuditEvents([]); setComparison(null);
       }
       if (!response.ok) throw new Error(data.error || 'AI request failed.');
       return data.content as string;
