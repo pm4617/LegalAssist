@@ -183,6 +183,7 @@ router.get('/documents/:id', async (req: Request, res: Response) => {
   try {
     const document = await getPrivateDocument(req.authUser!.id, req.params.id);
     if (!document) return res.status(404).json({ error: 'Document not found.' });
+    await logDocumentEvent(req.authUser!.id, 'document_opened', document.id, { version: document.version }).catch(() => {});
     res.json(document);
   } catch (error: any) {
     res.status(503).json({ error: error?.message || 'Unable to load document.' });
@@ -251,6 +252,7 @@ router.get('/documents/:id/compare/:version', async (req: Request, res: Response
       if (before !== after) changes.push({ line: index + 1, before, after });
       if (changes.length >= 500) break;
     }
+    await logDocumentEvent(req.authUser!.id, 'document_version_compared', current.id, { fromVersion: version, toVersion: current.version }).catch(() => {});
     res.json({ current: { version: current.version, content: current.content }, previous: previous.snapshot, changes });
   } catch (error: any) {
     res.status(503).json({ error: error?.message || 'Unable to compare versions.' });
