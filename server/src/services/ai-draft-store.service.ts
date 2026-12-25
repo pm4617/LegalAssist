@@ -17,7 +17,10 @@ export interface PrivateLegalDocument {
 }
 
 function requireStorage() {
-  if (!pgPool && !supabaseClient) throw new Error('Supabase storage is not configured.');
+  // The REST fallback must use a service-role key server-side; the anon key cannot bypass RLS.
+  if (!pgPool && (!supabaseClient || !process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+    throw new Error('Private document storage requires DATABASE_URL/PG credentials or SUPABASE_SERVICE_ROLE_KEY.');
+  }
 }
 
 export async function listPrivateDocuments(ownerId: string): Promise<PrivateLegalDocument[]> {
@@ -193,4 +196,59 @@ export async function listDocumentAuditEvents(ownerId: string, id?: string): Pro
   const { data, error } = await query;
   if (error) throw error;
   return data || [];
+}
+
+
+export async function listUserCaseDrafts(ownerId: string): Promise<any[]> {
+  requireStorage();
+  if (pgPool) {
+    const result = await executePgQuery(
+      'SELECT draft_data FROM public.user_case_drafts WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT 300',
+      [ownerId],
+    );
+    return result.rows.map((row: any) => row.draft_data);
+  }
+  const { data, error } = await supabaseClient!.from('user_case_drafts')
+    .select('draft_data').eq('owner_id', ownerId).order('updated_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  return (data || []).map((row: any) => row.draft_data);
+}
+
+export async function saveUserCaseDraft(ownerId: string, draft: any): Promise<any> {
+  requireStorage();
+  const now = new Date().toISOString();
+  const createdAt = draft.createdAt || now;
+  const safeDraft = {
+    ...draft,
+    id: String(draft.id),
+    name: String(draft.name || 'Untitled Draft').slice(0, 180),
+    templateId: String(draft.templateId || ''),
+    createdAt,
+    updatedAt: now,
+  };
+  if (pgPool) {
+    const result = await executePgQuery(
+      'INSERT INTO public.user_case_drafts (owner_id,id,name,template_id,draft_data,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (owner_id,id) DO UPDATE SET name=EXCLUDED.name,template_id=EXCLUDED.template_id,draft_data=EXCLUDED.draft_data,updated_at=EXCLUDED.updated_at RETURNING draft_data',
+      [ownerId, safeDraft.id, safeDraft.name, safeDraft.templateId, JSON.stringify(safeDraft), createdAt, now],
+    );
+    return result.rows[0].draft_data;
+  }
+  const { data, error } = await supabaseClient!.from('user_case_drafts').upsert({
+    owner_id: ownerId, id: safeDraft.id, name: safeDraft.name, template_id: safeDraft.templateId,
+    draft_data: safeDraft, created_at: createdAt, updated_at: now,
+  }, { onConflict: 'owner_id,id' }).select('draft_data').single();
+  if (error) throw error;
+  return data.draft_data;
+}
+
+export async function deleteUserCaseDraft(ownerId: string, id: string): Promise<boolean> {
+  requireStorage();
+  if (pgPool) {
+    const result = await executePgQuery('DELETE FROM public.user_case_drafts WHERE owner_id=$1 AND id=$2', [ownerId, id]);
+    return (result.rowCount || 0) > 0;
+  }
+  const { data, error } = await supabaseClient!.from('user_case_drafts').delete()
+    .eq('owner_id', ownerId).eq('id', id).select('id');
+  if (error) throw error;
+  return !!data?.length;
 }
