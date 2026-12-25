@@ -14,7 +14,7 @@ This change extends the initial AI Drafting Studio with the private document wor
 - Adds `legal_documents` storage scoped by Supabase Auth user id.
 - Adds create, list, read, update and delete APIs under `/api/ai/draft/documents`.
 - The Studio offers sign-in/sign-up, private save and reopening documents.
-- The existing workspace draft API now uses a separate owner-scoped `user_case_drafts` table. Local browser drafts remain available when a user is not signed in.
+- The existing workspace draft API now uses a separate owner-scoped `user_case_drafts` table. Signed-in workspace drafts are server-backed and are not written to browser localStorage; the existing browser-only cache remains for signed-out/local-only use.
 
 ### Phase 4 — Version history
 - Each private document save creates an immutable snapshot in `legal_document_versions`.
