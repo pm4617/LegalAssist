@@ -17,6 +17,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   const [prompt, setPrompt] = useState('');
   const [templateText, setTemplateText] = useState('');
   const [draft, setDraft] = useState('');
+  const [reviewNotes, setReviewNotes] = useState('');
   const [refineInstruction, setRefineInstruction] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -127,7 +128,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               <span className="text-xs text-slate-500">{draft.length.toLocaleString()} characters</span>
             </div>
             <textarea className={inputClass + ' flex-1 min-h-[320px] resize-y font-mono text-xs leading-6'} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Your AI-generated draft will appear here. You can edit it before applying it to the LegalAssist document editor." />
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+            {reviewNotes && <div className="mt-3 rounded-lg border border-amber-300 dark:border-amber-700 p-3 max-h-40 overflow-y-auto"><div className="text-xs font-bold mb-1">AI review notes (draft unchanged)</div><pre className="whitespace-pre-wrap text-xs">{reviewNotes}</pre></div>}\n            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
               <button disabled={!!busy || !draft} onClick={reviewDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'review' ? 'Reviewing...' : 'Review'}</button>
               <button disabled={!!busy || !draft} onClick={() => translateDraft(language === 'mr' ? 'en' : 'mr')} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>Translate</button>
               <button disabled={!!busy || !draft || !refineInstruction.trim()} onClick={refineDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'refine' ? 'Refining...' : 'Refine'}</button>
