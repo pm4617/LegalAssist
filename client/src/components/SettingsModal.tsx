@@ -28,7 +28,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [telegramConfigured, setTelegramConfigured] = useState(false);
   const [telegramStatus, setTelegramStatus] = useState<{ active: boolean; username: string }>({ active: false, username: '' });
   const [testingTelegram, setTestingTelegram] = useState(false);
-  const authHeaders = () => {
+  const authHeaders = (): Record<string, string> => {
     const token = sessionStorage.getItem('legalassist_access_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
