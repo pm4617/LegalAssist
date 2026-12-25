@@ -5,6 +5,7 @@ import '@copilotkit/react-textarea/styles.css';
 import { useCopilotChatSuggestions } from '@copilotkit/react-ui';
 import { TipTapEditor } from './TipTapEditor';
 import { AIDraftingStudio } from './AIDraftingStudio';
+import { AIDraftingStudio } from './AIDraftingStudio';
 
 import {
   Scale,
@@ -103,6 +104,7 @@ export const LegalWorkspace: React.FC<LegalWorkspaceProps> = ({
   onToggleTheme,
 }) => {
   const [templates, setTemplates] = useState<LegalTemplate[]>([]);
+  const [isAIDraftingStudioOpen, setIsAIDraftingStudioOpen] = useState(false);
   const [isAIDraftingStudioOpen, setIsAIDraftingStudioOpen] = useState<boolean>(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('divorce-13b-mr');
   const [documentTitle, setDocumentTitle] = useState<string>('Section 13B Mutual Consent Divorce Petition');
@@ -2253,7 +2255,7 @@ Always include: one to fill client details, one to audit compliance, one templat
 
   return (
     <div className="flex flex-col h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-hidden font-sans transition-colors duration-200">\n      {isAIDraftingStudioOpen && <AIDraftingStudio apiKey={apiKey} onClose={() => setIsAIDraftingStudioOpen(false)} onApply={(content, title) => { setDocumentBody(content); setDocumentTitle(title); setViewMode("preview"); setIsAIDraftingStudioOpen(false); }} />}
-      {/* Top Navbar */}
+      {/* Top Navbar */}\n      <div className="no-print absolute top-3 right-24 z-40"><button onClick={() => setIsAIDraftingStudioOpen(true)} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"><Sparkles className="w-4 h-4" /> AI Draft</button></div>
       <header className="no-print h-16 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 lg:px-6 flex items-center justify-between z-30 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-600/30">
