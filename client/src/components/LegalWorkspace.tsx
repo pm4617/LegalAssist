@@ -828,7 +828,7 @@ Extraction Rules:
   // Multi-Document Draft Manager State
   const isPrivateDraftSession = Boolean(sessionStorage.getItem('legalassist_user_id'));
   const LOCAL_STORAGE_DRAFTS_KEY = 'juris_copilot_drafts_v1';
-  const privateDraftAuthHeaders = () => {
+  const privateDraftAuthHeaders = (): Record<string, string> => {
     const token = sessionStorage.getItem('legalassist_access_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
