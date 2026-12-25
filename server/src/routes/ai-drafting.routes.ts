@@ -241,8 +241,8 @@ router.get('/documents/:id/compare/:version', async (req: Request, res: Response
     const previous = versions.find((item: any) => Number(item.version) === version);
     if (!previous) return res.status(404).json({ error: 'Requested version was not found.' });
     const previousContent = String(previous.snapshot?.content || '');
-    const oldLines = previousContent.split(/\\r?\\n/);
-    const newLines = current.content.split(/\\r?\\n/);
+    const oldLines = previousContent.split(/\r?\n/);
+    const newLines = current.content.split(/\r?\n/);
     const changes: Array<{ line: number; before: string; after: string }> = [];
     for (let index = 0; index < Math.max(oldLines.length, newLines.length); index += 1) {
       const before = oldLines[index] || '';
