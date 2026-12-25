@@ -242,15 +242,15 @@ app.delete('/api/drafts/:id', requireSupabaseUser, async (req, res) => {
 });
 
 // Telegram Bot API Routes
-app.get('/api/telegram/status', (req, res) => {
+app.get('/api/telegram/status', requireSupabaseUser, (req, res) => {
   res.json({
-    token: telegramBotService.getBotToken(),
+    configured: Boolean(telegramBotService.getBotToken()),
     active: telegramBotService.isBotActive(),
     username: telegramBotService.getBotUsername(),
   });
 });
 
-app.post('/api/telegram/config', async (req, res) => {
+app.post('/api/telegram/config', requireSupabaseUser, async (req, res) => {
   const { token } = req.body;
   telegramBotService.setBotToken(token || '');
 
@@ -264,14 +264,14 @@ app.post('/api/telegram/config', async (req, res) => {
   }
 
   res.json({
-    token: telegramBotService.getBotToken(),
+    configured: Boolean(telegramBotService.getBotToken()),
     active: telegramBotService.isBotActive(),
     username: telegramBotService.getBotUsername(),
     webhook: webhookResult,
   });
 });
 
-app.post('/api/telegram/test', async (req, res) => {
+app.post('/api/telegram/test', requireSupabaseUser, async (req, res) => {
   const host = (req.headers['x-forwarded-host'] || req.headers.host || '') as string;
   const proto = (req.headers['x-forwarded-proto'] || 'https') as string;
   let webhookResult: any = null;
