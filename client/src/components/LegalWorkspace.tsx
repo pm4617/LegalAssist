@@ -868,7 +868,7 @@ Extraction Rules:
   useEffect(() => {
     const syncServerDrafts = () => {
       if (!sessionStorage.getItem('legalassist_access_token')) return;
-      fetch('/api/drafts', { headers: ({ ...privateDraftAuthHeaders() } as Record<string, string>) })
+      fetch('/api/drafts', { headers: new Headers({ ...privateDraftAuthHeaders() }) })
         .then((res) => res.json())
         .then((serverDrafts: DocumentDraft[]) => {
           if (Array.isArray(serverDrafts) && serverDrafts.length > 0) {
@@ -1108,10 +1108,7 @@ Extraction Rules:
     try {
       const res = await fetch('/api/copilot/generate-from-prompt', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(apiKey ? { 'x-gemini-api-key': apiKey } : {})
-        } as Record<string, string>,
+        headers: new Headers({ 'Content-Type': 'application/json', ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}) }),
         body: JSON.stringify({
           promptText,
           templateId: activeTemplate.id,
