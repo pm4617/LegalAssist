@@ -35,7 +35,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   React.useEffect(() => {
     if (isOpen) {
-      fetch('/api/telegram/status', { headers: { ...authHeaders() } })
+      fetch('/api/telegram/status', { headers: ({ ...authHeaders() } as Record<string, string>) })
         .then((res) => res.json())
         .then((data) => {
           setTelegramConfigured(Boolean(data.configured));
@@ -55,12 +55,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       if (telegramToken.trim()) {
         await fetch('/api/telegram/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
           body: JSON.stringify({ token: telegramToken })
         });
-      } as Record<string, string>
-      // Test connection
-      const res = await fetch('/api/telegram/test', { method: 'POST', headers: { ...authHeaders() } });
+            // Test connection
+      const res = await fetch('/api/telegram/test', { method: 'POST', headers: ({ ...authHeaders() } as Record<string, string>) });
       const data = await res.json();
       if (data.success) {
         setTelegramStatus({ active: true, username: data.botName || '' });
@@ -83,7 +82,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       try {
         await fetch('/api/telegram/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
           body: JSON.stringify({ token: telegramToken })
         });
       } catch (err) {
