@@ -936,6 +936,7 @@ Extraction Rules:
           }
         }
       }
+    }
 
     // 2. Next, check standard party names
     if (currentFacts.party1Name && currentFacts.party1Name.trim() && currentFacts.party1Name !== '________________________') {
