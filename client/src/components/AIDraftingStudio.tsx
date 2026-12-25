@@ -173,17 +173,17 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
 
   const createDraft = async () => {
     const content = await request('create', { prompt, documentType, language, mode, templateText, jurisdiction });
-    if (content) { setDraft(content); setReviewNotes(''); setSavedDocumentId(''); setSavedVersion(0); }
+    if (content) { setDraft(content); setReviewNotes(''); setDocumentStatus('draft'); setSavedDocumentId(''); setSavedVersion(0); setCompareVersionNumber(0); }
   };
 
   const refineDraft = async () => {
     const content = await request('refine', { content: draft, instruction: refineInstruction, language });
-    if (content) { setDraft(content); setRefineInstruction(''); setReviewNotes(''); }
+    if (content) { setDraft(content); setRefineInstruction(''); setReviewNotes(''); setDocumentStatus('draft'); }
   };
 
   const translateDraft = async (targetLanguage: 'en' | 'mr') => {
     const content = await request('translate', { content: draft, targetLanguage });
-    if (content) { setDraft(content); setReviewNotes(''); }
+    if (content) { setDraft(content); setReviewNotes(''); setDocumentStatus('draft'); }
   };
 
   const reviewDraft = async () => {
@@ -225,8 +225,10 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       );
       setSavedDocumentId(saved.id);
       setSavedVersion(saved.version);
+      setCompareVersionNumber(0);
       await loadSavedDocuments();
       await loadVersions(saved.id);
+      await loadAudit(saved.id);
       setAuthMessage(`Saved privately · version ${saved.version}`);
     } catch (err: any) { setError(err.message); }
     finally { setBusy(''); }
@@ -247,6 +249,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       setPrompt(String(saved.facts?.intakeNotes || ''));
       setSavedDocumentId(saved.id);
       setSavedVersion(saved.version);
+      setCompareVersionNumber(0);
       setReviewNotes('');
       await loadVersions(saved.id);
       await loadAudit(saved.id);
