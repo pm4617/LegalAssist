@@ -936,7 +936,6 @@ Extraction Rules:
           }
         }
       }
-    } as Record<string, string>
 
     // 2. Next, check standard party names
     if (currentFacts.party1Name && currentFacts.party1Name.trim() && currentFacts.party1Name !== '________________________') {
@@ -1472,7 +1471,6 @@ Extraction Rules:
             }
           }
         }
-      } as Record<string, string>
 
       // Update React state
       setDocumentBody(safeHtml);
@@ -1814,7 +1812,6 @@ Always include: one to fill client details, one to audit compliance, one templat
         }
       } catch (e) {
         console.warn('Backend copilot extract failed, using local facts:', e);
-      } as Record<string, string>
 
       // Merge current facts, backend facts, and explicit local key-value edits
       const mergedFacts = { ...facts, ...backendFacts, ...localFacts };
