@@ -5,7 +5,6 @@ import '@copilotkit/react-textarea/styles.css';
 import { useCopilotChatSuggestions } from '@copilotkit/react-ui';
 import { TipTapEditor } from './TipTapEditor';
 import { AIDraftingStudio } from './AIDraftingStudio';
-import { AIDraftingStudio } from './AIDraftingStudio';
 
 import {
   Scale,
@@ -104,7 +103,6 @@ export const LegalWorkspace: React.FC<LegalWorkspaceProps> = ({
   onToggleTheme,
 }) => {
   const [templates, setTemplates] = useState<LegalTemplate[]>([]);
-  const [isAIDraftingStudioOpen, setIsAIDraftingStudioOpen] = useState(false);
   const [isAIDraftingStudioOpen, setIsAIDraftingStudioOpen] = useState<boolean>(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('divorce-13b-mr');
   const [documentTitle, setDocumentTitle] = useState<string>('Section 13B Mutual Consent Divorce Petition');
