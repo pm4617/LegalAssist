@@ -20,6 +20,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   const [language, setLanguage] = useState<Language>('en');
   const [documentType, setDocumentType] = useState('Legal Notice');
   const [jurisdiction, setJurisdiction] = useState('India, Maharashtra');
+  const [documentStatus, setDocumentStatus] = useState<'draft' | 'review' | 'final'>('draft');
   const [prompt, setPrompt] = useState('');
   const [templateText, setTemplateText] = useState('');
   const [templateId, setTemplateId] = useState('');
@@ -205,7 +206,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     try {
       const payload = {
         title: documentType || 'Legal document', documentType, language, jurisdiction,
-        templateId: templateId || null, facts: { intakeNotes: prompt }, content: draft, status: 'draft',
+        templateId: templateId || null, facts: { intakeNotes: prompt }, content: draft, status: documentStatus,
       };
       const saved = await privateRequest(
         savedDocumentId ? `/api/ai/draft/documents/${savedDocumentId}` : '/api/ai/draft/documents',
@@ -230,6 +231,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       setDocumentType(saved.document_type || saved.title || 'Legal document');
       setLanguage(saved.language || 'en');
       setJurisdiction(saved.jurisdiction || 'India');
+      setDocumentStatus(saved.status || 'draft');
       setTemplateId(saved.template_id || '');
       setPrompt(String(saved.facts?.intakeNotes || ''));
       setSavedDocumentId(saved.id);
@@ -384,6 +386,11 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
 
             <label className="block text-sm font-semibold">Jurisdiction
               <input className={inputClass + ' mt-1'} value={jurisdiction} onChange={e => setJurisdiction(e.target.value)} />
+            </label>
+            <label className="block text-sm font-semibold">Document status
+              <select className={inputClass + ' mt-1'} value={documentStatus} onChange={e => setDocumentStatus(e.target.value as 'draft' | 'review' | 'final')}>
+                <option value="draft">Draft</option><option value="review">Ready for advocate review</option><option value="final">Approved final</option>
+              </select>
             </label>
 
             {mode === 'template' && <div className="space-y-2">
