@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { executePgQuery, pgPool, supabaseClient } from './supabase.service.js';
 
 export interface PrivateLegalDocument {
@@ -102,7 +103,7 @@ export async function savePrivateDocument(ownerId: string, input: {
     return data as PrivateLegalDocument;
   }
 
-  const id = crypto.randomUUID();
+  const id = randomUUID();
   const initial = {
     id, owner_id: ownerId, title: input.title, document_type: input.documentType,
     language: input.language, jurisdiction: input.jurisdiction, template_id: input.templateId || null,
