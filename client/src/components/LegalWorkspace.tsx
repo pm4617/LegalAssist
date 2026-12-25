@@ -826,14 +826,15 @@ Extraction Rules:
   });
 
   // Multi-Document Draft Manager State
-  const currentDraftOwner = sessionStorage.getItem('legalassist_user_id');
-  const LOCAL_STORAGE_DRAFTS_KEY = currentDraftOwner ? `juris_copilot_drafts_v1_${currentDraftOwner}` : 'juris_copilot_drafts_v1';
+  const isPrivateDraftSession = Boolean(sessionStorage.getItem('legalassist_user_id'));
+  const LOCAL_STORAGE_DRAFTS_KEY = 'juris_copilot_drafts_v1';
   const privateDraftAuthHeaders = () => {
     const token = sessionStorage.getItem('legalassist_access_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
   const [drafts, setDrafts] = useState<DocumentDraft[]>(() => {
     try {
+      if (sessionStorage.getItem('legalassist_user_id')) return [];
       const saved = localStorage.getItem(LOCAL_STORAGE_DRAFTS_KEY);
       if (saved) return JSON.parse(saved);
     } catch (e) {
@@ -1058,9 +1059,13 @@ Extraction Rules:
       setActiveDraftId('');
       try {
         const owner = sessionStorage.getItem('legalassist_user_id');
-        const key = owner ? `juris_copilot_drafts_v1_${owner}` : 'juris_copilot_drafts_v1';
-        const saved = localStorage.getItem(key);
-        setDrafts(saved ? JSON.parse(saved) : []);
+        if (owner) {
+          // Private documents are server-backed only; do not cache case contents in localStorage.
+          setDrafts([]);
+        } else {
+          const saved = localStorage.getItem('juris_copilot_drafts_v1');
+          setDrafts(saved ? JSON.parse(saved) : []);
+        }
       } catch {
         setDrafts([]);
       }
@@ -1072,12 +1077,13 @@ Extraction Rules:
 
   // Persist drafts array in the current user's local cache.
   useEffect(() => {
+    if (sessionStorage.getItem('legalassist_user_id')) return;
     try {
       localStorage.setItem(LOCAL_STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
     } catch (e) {
       console.error('Failed to save drafts:', e);
     }
-  }, [drafts, LOCAL_STORAGE_DRAFTS_KEY]);
+  }, [drafts, isPrivateDraftSession]);
 
   // Auto-initialize prompt questionnaire when template changes (referencing active selected template)
   useEffect(() => {
