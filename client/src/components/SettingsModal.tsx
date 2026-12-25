@@ -58,7 +58,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify({ token: telegramToken })
         });
-      }
+      } as Record<string, string>
       // Test connection
       const res = await fetch('/api/telegram/test', { method: 'POST', headers: { ...authHeaders() } });
       const data = await res.json();
