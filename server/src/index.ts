@@ -14,6 +14,8 @@ import { telegramBotService } from './services/telegram.service.js';
 import { draftStore } from './services/draft-store.service.js';
 import { ClientFacts } from './types/index.js';
 import aiDraftingRouter from './routes/ai-drafting.routes.js';
+import { requireSupabaseUser } from './middleware/require-supabase-user.js';
+import { deleteUserCaseDraft, listUserCaseDrafts, logDocumentEvent, saveUserCaseDraft } from './services/ai-draft-store.service.js';
 
 dotenv.config();
 
@@ -206,35 +208,36 @@ app.post('/api/documents/export/docx', async (req, res) => {
   }
 });
 
-// Document Drafts API Routes
-app.get('/api/drafts', async (req, res) => {
+// Owner-scoped document drafts. Supabase Auth identity is verified from the bearer token.
+app.get('/api/drafts', requireSupabaseUser, async (req, res) => {
   try {
-    const drafts = await draftStore.getAllDraftsAsync();
+    const drafts = await listUserCaseDrafts(req.authUser!.id);
     res.json(drafts);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(503).json({ error: err.message || 'Private draft storage is unavailable.' });
   }
 });
 
-app.post('/api/drafts', async (req, res) => {
+app.post('/api/drafts', requireSupabaseUser, async (req, res) => {
   try {
     const draft = req.body;
-    if (!draft.id || !draft.templateId) {
-      return res.status(400).json({ error: 'id and templateId are required' });
+    if (!draft.id || !draft.templateId || !draft.documentBody) {
+      return res.status(400).json({ error: 'id, templateId, and documentBody are required' });
     }
-    const saved = await draftStore.saveDraftAsync(draft);
+    const saved = await saveUserCaseDraft(req.authUser!.id, draft);
+    await logDocumentEvent(req.authUser!.id, 'workspace_draft_saved', undefined, { templateId: String(draft.templateId), draftId: String(draft.id) }).catch(() => {});
     res.status(201).json(saved);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(503).json({ error: err.message || 'Private draft save failed.' });
   }
 });
 
-app.delete('/api/drafts/:id', async (req, res) => {
+app.delete('/api/drafts/:id', requireSupabaseUser, async (req, res) => {
   try {
-    await draftStore.deleteDraftAsync(req.params.id);
-    res.json({ success: true });
+    const deleted = await deleteUserCaseDraft(req.authUser!.id, req.params.id);
+    res.json({ success: deleted });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(503).json({ error: err.message || 'Private draft delete failed.' });
   }
 });
 
