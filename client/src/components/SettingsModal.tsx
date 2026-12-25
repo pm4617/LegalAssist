@@ -48,7 +48,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const handleTestTelegram = async () => {
-    if (!telegramToken.trim()) return;
+    if (!telegramToken.trim() && !telegramConfigured) return;
     setTestingTelegram(true);
     try {
       // Replace the server-side token only when a new token was entered.
