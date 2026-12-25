@@ -307,14 +307,14 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   };
 
   const toEditorHtml = (plainText: string) => plainText
-    .split(/\\r?\\n\\s*\\r?\\n/)
+    .split(/\r?\n\s*\r?\n/)
     .map(paragraph => paragraph.trim())
     .filter(Boolean)
     .map(paragraph => `<p>${paragraph
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/\\r?\\n/g, '<br/>')}</p>`)
+      .replace(/\r?\n/g, '<br/>')}</p>`)
     .join('');
 
   const inputClass = 'w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100';
