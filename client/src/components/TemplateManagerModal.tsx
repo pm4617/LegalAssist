@@ -38,7 +38,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedTemplate, setSelectedTemplate] = useState<LegalTemplate | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const authHeaders = () => {
+  const authHeaders = (): Record<string, string> => {
     const token = sessionStorage.getItem('legalassist_access_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
