@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Router, Request, Response, NextFunction } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { requireSupabaseUser } from '../middleware/require-supabase-user.js';
