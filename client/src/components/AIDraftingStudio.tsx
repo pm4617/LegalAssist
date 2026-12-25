@@ -101,6 +101,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       } else {
         setAccessToken(data.access_token);
         sessionStorage.setItem('legalassist_access_token', data.access_token);
+        if (data.user?.id) sessionStorage.setItem('legalassist_user_id', data.user.id);
+        window.dispatchEvent(new Event('legalassist-auth-changed'));
         setPassword('');
         setAuthMessage('Signed in. Your private document library is available.');
       }
@@ -114,6 +116,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   const signOut = () => {
     setAccessToken('');
     sessionStorage.removeItem('legalassist_access_token');
+    sessionStorage.removeItem('legalassist_user_id');
+    window.dispatchEvent(new Event('legalassist-auth-changed'));
     setSavedDocuments([]);
     setSavedDocumentId('');
     setVersions([]);
@@ -149,6 +153,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       if (response.status === 401) {
         setAccessToken('');
         sessionStorage.removeItem('legalassist_access_token');
+        sessionStorage.removeItem('legalassist_user_id');
+        window.dispatchEvent(new Event('legalassist-auth-changed'));
       }
       if (!response.ok) throw new Error(data.error || 'AI request failed.');
       return data.content as string;
