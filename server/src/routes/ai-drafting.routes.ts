@@ -172,7 +172,7 @@ router.post('/documents', async (req: Request, res: Response) => {
       facts: req.body?.facts && typeof req.body.facts === 'object' ? req.body.facts : {},
       status: ['draft', 'review', 'final'].includes(req.body?.status) ? req.body.status : 'draft',
     });
-    await logDocumentEvent(req.authUser!.id, 'document_saved', saved.id, { version: saved.version, contentLength: saved.content.length });
+    await logDocumentEvent(req.authUser!.id, 'document_saved', saved.id, { version: saved.version, contentLength: saved.content.length, status: saved.status });
     res.status(201).json(saved);
   } catch (error: any) {
     res.status(503).json({ error: error?.message || 'Unable to save document.' });
