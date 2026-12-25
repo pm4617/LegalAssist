@@ -60,7 +60,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     }).catch(() => {});
   }, []);
 
-  const authHeaders = () => accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+  const authHeaders = (): Record<string, string> => accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 
   const privateRequest = async (url: string, init: RequestInit = {}) => {
     if (!accessToken) throw new Error('Sign in to access your private document library.');
