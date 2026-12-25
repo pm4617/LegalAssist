@@ -834,7 +834,7 @@ Extraction Rules:
   };
   const [drafts, setDrafts] = useState<DocumentDraft[]>(() => {
     try {
-      const saved = localStorage.getItem('juris_copilot_drafts_v1');
+      const saved = localStorage.getItem(LOCAL_STORAGE_DRAFTS_KEY);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error('Failed to load saved drafts:', e);
