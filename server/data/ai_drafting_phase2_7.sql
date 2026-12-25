@@ -74,3 +74,24 @@ CREATE POLICY "Owners read legal document audit"
 -- Legacy tables custom_drafts and custom_templates are intentionally not altered here.
 -- They predate Supabase Auth ownership and require a separate data migration before
 -- their permissive policies can safely be replaced without losing existing records.
+
+
+-- Owner-scoped compatibility table for the existing LegalWorkspace draft manager.
+CREATE TABLE IF NOT EXISTS public.user_case_drafts (
+  owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  template_id TEXT,
+  draft_data JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  PRIMARY KEY (owner_id, id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_case_drafts_owner_updated
+  ON public.user_case_drafts(owner_id, updated_at DESC);
+ALTER TABLE public.user_case_drafts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Owners manage case drafts" ON public.user_case_drafts;
+CREATE POLICY "Owners manage case drafts"
+  ON public.user_case_drafts FOR ALL TO authenticated
+  USING (auth.uid() = owner_id)
+  WITH CHECK (auth.uid() = owner_id);
