@@ -13,6 +13,7 @@ import { exportService } from './services/export.service.js';
 import { telegramBotService } from './services/telegram.service.js';
 import { draftStore } from './services/draft-store.service.js';
 import { ClientFacts } from './types/index.js';
+import aiDraftingRouter from './routes/ai-drafting.routes.js';
 
 dotenv.config();
 
@@ -26,6 +27,9 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '10mb' }));
+
+// Dedicated AI legal drafting endpoints (create, intake questions, refine, translate, review).
+app.use('/api/ai/draft', aiDraftingRouter);
 
 // Health Check
 app.get('/api/health', (req, res) => {
