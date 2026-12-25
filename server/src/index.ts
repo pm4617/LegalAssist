@@ -11,7 +11,6 @@ import { templateService } from './services/template.service.js';
 import { copilotService, formatGeminiErrorMessage } from './services/copilot.service.js';
 import { exportService } from './services/export.service.js';
 import { telegramBotService } from './services/telegram.service.js';
-import { draftStore } from './services/draft-store.service.js';
 import { ClientFacts } from './types/index.js';
 import aiDraftingRouter from './routes/ai-drafting.routes.js';
 import { requireSupabaseUser } from './middleware/require-supabase-user.js';
