@@ -851,7 +851,7 @@ Extraction Rules:
     if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch('/api/drafts', {
       method: 'POST',
-      headers: ({ 'Content-Type': 'application/json', ...privateDraftAuthHeaders() } as Record<string, string>),
+      headers: new Headers({ 'Content-Type': 'application/json', ...privateDraftAuthHeaders() }),
       body: JSON.stringify(draft),
     }).catch((e) => console.error('Failed to save draft to backend:', e));
   };
@@ -860,7 +860,7 @@ Extraction Rules:
     if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch(`/api/drafts/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: ({ ...privateDraftAuthHeaders() } as Record<string, string>),
+      headers: new Headers({ ...privateDraftAuthHeaders() }),
     }).catch((e) => console.error('Failed to delete draft from backend:', e));
   };
 
