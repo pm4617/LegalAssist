@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { requireSupabaseUser } from '../middleware/require-supabase-user.js';
 import { exportService } from '../services/export.service.js';
@@ -18,7 +18,7 @@ router.get('/config', (_req: Request, res: Response) => {
 router.use(requireSupabaseUser);
 
 const requestWindows = new Map<string, { count: number; resetAt: number }>();
-function aiRateLimit(req: Request, res: Response, next: () => void) {
+function aiRateLimit(req: Request, res: Response, next: NextFunction) {
   const key = req.authUser?.id || req.ip;
   const now = Date.now();
   const entry = requestWindows.get(key);
