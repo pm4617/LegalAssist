@@ -87,7 +87,7 @@ app.get('/api/templates/:id/pdf', async (req, res) => {
 });
 
 // Create a new custom template
-app.post('/api/templates', async (req, res) => {
+app.post('/api/templates', requireSupabaseUser, async (req, res) => {
   try {
     const template = req.body as any;
     if (!template.id || !template.title || !template.templateText) {
@@ -114,7 +114,7 @@ app.post('/api/templates', async (req, res) => {
 });
 
 // Update (replace) a custom template
-app.put('/api/templates/:id', async (req, res) => {
+app.put('/api/templates/:id', requireSupabaseUser, async (req, res) => {
   try {
     const existing = await templateService.getTemplateAsync(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Template not found' });
@@ -129,7 +129,7 @@ app.put('/api/templates/:id', async (req, res) => {
 });
 
 // Delete a custom template
-app.delete('/api/templates/:id', async (req, res) => {
+app.delete('/api/templates/:id', requireSupabaseUser, async (req, res) => {
   try {
     await templateService.deleteTemplateAsync(req.params.id);
     res.json({ success: true });
@@ -140,7 +140,7 @@ app.delete('/api/templates/:id', async (req, res) => {
 });
 
 // Clone a template (built-in or custom) into a new custom template
-app.post('/api/templates/:id/clone', async (req, res) => {
+app.post('/api/templates/:id/clone', requireSupabaseUser, async (req, res) => {
   try {
     const { newId, newTitle } = req.body;
     if (!newId || !newTitle) return res.status(400).json({ error: 'newId and newTitle are required' });
