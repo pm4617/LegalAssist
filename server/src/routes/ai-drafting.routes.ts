@@ -6,7 +6,7 @@ import { exportService } from '../services/export.service.js';
 import { deletePrivateDocument, getPrivateDocument, listDocumentAuditEvents, listDocumentVersions, listPrivateDocuments, logDocumentEvent, savePrivateDocument } from '../services/ai-draft-store.service.js';
 
 const router = Router();
-const MODEL = process.env.GEMINI_DRAFT_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_DRAFT_MODEL || 'gemini-3.5-flash-lite';
 const MAX_DOCUMENT_CHARS = 60000;
 
 // Supabase public project config only; the anon key is designed for browser use.
