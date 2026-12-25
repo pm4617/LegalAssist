@@ -66,7 +66,12 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     if (!accessToken) throw new Error('Sign in to access your private document library.');
     const response = await fetch(url, {
       ...init,
-      headers: ({ 'Content-Type': 'application/json', ...authHeaders(), ...(init.headers || {}) } as Record<string, string>),
+      headers: (() => {
+        const headers = new Headers(init.headers);
+        headers.set('Content-Type', 'application/json');
+        Object.entries(authHeaders()).forEach(([key, value]) => headers.set(key, value));
+        return headers;
+      })(),
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) {
@@ -146,11 +151,11 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     try {
       const response = await fetch(`/api/ai/draft/${action}`, {
         method: 'POST',
-        headers: {
+        headers: new Headers({
           'Content-Type': 'application/json',
           ...authHeaders(),
           ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
-        } as Record<string, string>,
+        }),
         body: JSON.stringify(body),
       });
       const data = await response.json();
@@ -283,7 +288,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     try {
       const response = await fetch(`/api/ai/draft/documents/${savedDocumentId}/export/${format}`, {
         method: 'POST',
-        headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
+        headers: new Headers({ 'Content-Type': 'application/json', ...authHeaders() }),
         body: JSON.stringify({ paperSize: 'legal' }),
       });
       if (!response.ok) {
