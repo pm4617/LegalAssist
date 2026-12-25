@@ -306,6 +306,17 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     } catch (err: any) { setError(err.message); }
   };
 
+  const toEditorHtml = (plainText: string) => plainText
+    .split(/\\r?\\n\\s*\\r?\\n/)
+    .map(paragraph => paragraph.trim())
+    .filter(Boolean)
+    .map(paragraph => `<p>${paragraph
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\\r?\\n/g, '<br/>')}</p>`)
+    .join('');
+
   const inputClass = 'w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100';
   const buttonClass = 'rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50 transition';
 
@@ -435,7 +446,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               <button disabled={!!busy || !accessToken || !draft} onClick={reviewDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'review' ? 'Reviewing...' : 'Review'}</button>
               <button disabled={!!busy || !accessToken || !draft} onClick={() => translateDraft(language === 'mr' ? 'en' : 'mr')} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>Translate</button>
               <button disabled={!!busy || !accessToken || !draft || !refineInstruction.trim()} onClick={refineDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'refine' ? 'Refining...' : 'Refine'}</button>
-              <button disabled={!draft.trim()} onClick={() => onApply(draft, documentType)} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>Use this draft</button>
+              <button disabled={!draft.trim()} onClick={() => onApply(toEditorHtml(draft), documentType)} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>Use this draft</button>
             </div>
             <label className="block text-xs font-semibold mt-3 text-slate-600 dark:text-slate-300">Refinement instruction
               <input className={inputClass + ' mt-1'} value={refineInstruction} onChange={e => setRefineInstruction(e.target.value)} placeholder="e.g. Strengthen the facts section and improve formal language" />
