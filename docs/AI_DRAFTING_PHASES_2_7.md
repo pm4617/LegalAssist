@@ -54,7 +54,7 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` or a database password in any `VITE_*` 
 
 ## Required Supabase migration
 
-Run `server/data/ai_drafting_phase2_7.sql` in the Supabase SQL Editor before using private saves, history, audit or secure workspace drafts.
+First ensure the existing `server/data/supabase_schema.sql` has been applied to the Supabase project. Then run `server/data/ai_drafting_phase2_7.sql` in the Supabase SQL Editor before using private saves, history, audit or secure workspace drafts.
 
 The migration:
 - creates the private document, version, audit and owner-scoped workspace draft tables;
@@ -66,9 +66,10 @@ The migration:
 
 ## Important rollout limitations
 
-- The application did not previously have a sign-in flow. This branch adds Supabase email/password sign-in for the AI Drafting Studio, but does not introduce organization roles, invitations, MFA or admin delegation.
+- The application did not previously have a sign-in flow. This branch adds Supabase email/password sign-in for the AI Drafting Studio and isolates browser draft caches by authenticated user, but does not introduce organization roles, invitations, MFA or admin delegation.
 - The existing custom template collection remains a shared library. It is not yet tenant-isolated by owner or organization.
 - Supabase email confirmation and password policies must be configured in the Supabase Auth dashboard.
+- The in-memory AI rate limiter is per server instance. Use a shared rate-limit store or gateway-level limits before running multiple serverless instances at high traffic.
 - The migration must be applied and tested in a non-production Supabase project first.
 - This branch has not been merged or deployed to production. Run server and client TypeScript builds, then test sign-up, sign-in, cross-user access denial, version snapshots, audit entries and Marathi DOCX/PDF output before merge.
 - The legacy `custom_drafts` records require an ownership migration if they contain client matter information. Keep a database backup before applying the policy changes.
