@@ -826,7 +826,8 @@ Extraction Rules:
   });
 
   // Multi-Document Draft Manager State
-  const LOCAL_STORAGE_DRAFTS_KEY = 'juris_copilot_drafts_v1';
+  const currentDraftOwner = sessionStorage.getItem('legalassist_user_id');
+  const LOCAL_STORAGE_DRAFTS_KEY = currentDraftOwner ? `juris_copilot_drafts_v1_${currentDraftOwner}` : 'juris_copilot_drafts_v1';
   const privateDraftAuthHeaders = () => {
     const token = sessionStorage.getItem('legalassist_access_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -1047,14 +1048,33 @@ Extraction Rules:
     }
   }, [selectedTemplateId, templates]);
 
-  // Persist drafts array in localStorage
+  // Switch the browser-side draft cache when Supabase Auth user changes; never mix users' drafts.
+  useEffect(() => {
+    const handleAuthChanged = () => {
+      isSwitchingRef.current = true;
+      setActiveDraftId('');
+      try {
+        const owner = sessionStorage.getItem('legalassist_user_id');
+        const key = owner ? `juris_copilot_drafts_v1_${owner}` : 'juris_copilot_drafts_v1';
+        const saved = localStorage.getItem(key);
+        setDrafts(saved ? JSON.parse(saved) : []);
+      } catch {
+        setDrafts([]);
+      }
+      setTimeout(() => { isSwitchingRef.current = false; }, 100);
+    };
+    window.addEventListener('legalassist-auth-changed', handleAuthChanged);
+    return () => window.removeEventListener('legalassist-auth-changed', handleAuthChanged);
+  }, []);
+
+  // Persist drafts array in the current user's local cache.
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
     } catch (e) {
       console.error('Failed to save drafts:', e);
     }
-  }, [drafts]);
+  }, [drafts, LOCAL_STORAGE_DRAFTS_KEY]);
 
   // Auto-initialize prompt questionnaire when template changes (referencing active selected template)
   useEffect(() => {
