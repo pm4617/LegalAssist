@@ -25,15 +25,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [localKey, setLocalKey] = useState(apiKey);
   const [localName, setLocalName] = useState(advocateName);
   const [telegramToken, setTelegramToken] = useState('');
+  const [telegramConfigured, setTelegramConfigured] = useState(false);
   const [telegramStatus, setTelegramStatus] = useState<{ active: boolean; username: string }>({ active: false, username: '' });
   const [testingTelegram, setTestingTelegram] = useState(false);
+  const authHeaders = () => {
+    const token = sessionStorage.getItem('legalassist_access_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
 
   React.useEffect(() => {
     if (isOpen) {
-      fetch('/api/telegram/status')
+      fetch('/api/telegram/status', { headers: { ...authHeaders() } })
         .then((res) => res.json())
         .then((data) => {
-          if (data.token) setTelegramToken(data.token);
+          setTelegramConfigured(Boolean(data.configured));
           setTelegramStatus({ active: Boolean(data.active), username: data.username || '' });
         })
         .catch((err) => console.error('Failed to fetch Telegram bot status:', err));
@@ -46,14 +51,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!telegramToken.trim()) return;
     setTestingTelegram(true);
     try {
-      // First save token config
-      await fetch('/api/telegram/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: telegramToken })
-      });
+      // Replace the server-side token only when a new token was entered.
+      if (telegramToken.trim()) {
+        await fetch('/api/telegram/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify({ token: telegramToken })
+        });
+      }
       // Test connection
-      const res = await fetch('/api/telegram/test', { method: 'POST' });
+      const res = await fetch('/api/telegram/test', { method: 'POST', headers: { ...authHeaders() } });
       const data = await res.json();
       if (data.success) {
         setTelegramStatus({ active: true, username: data.botName || '' });
@@ -72,11 +79,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onSaveApiKey(localKey);
     onSaveAdvocateName(localName);
 
-    if (telegramToken !== undefined) {
+    if (telegramToken.trim()) {
       try {
         await fetch('/api/telegram/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify({ token: telegramToken })
         });
       } catch (err) {
@@ -212,7 +219,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex items-center gap-2">
               <input
                 type="password"
-                placeholder="Telegram Bot Token (e.g. 123456789:ABCdef...)"
+                placeholder={telegramConfigured ? "Token is saved securely; enter a new token to replace it" : "Telegram Bot Token (e.g. 123456789:ABCdef...)"}
                 value={telegramToken}
                 onChange={(e) => setTelegramToken(e.target.value)}
                 className="flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition font-mono"
@@ -220,7 +227,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleTestTelegram}
-                disabled={testingTelegram || !telegramToken.trim()}
+                disabled={testingTelegram || (!telegramToken.trim() && !telegramConfigured)}
                 className="px-3 py-2.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shrink-0 cursor-pointer"
               >
                 {testingTelegram ? 'Testing...' : 'Test Bot'}
