@@ -100,6 +100,7 @@ CREATE POLICY "Owners manage case drafts"
 -- Close the pre-existing anonymous write/read path for legacy draft rows.
 -- Legacy rows remain available to server administrators for a controlled ownership migration.
 ALTER TABLE public.custom_drafts ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+ALTER TABLE public.custom_drafts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public access to custom_drafts" ON public.custom_drafts;
 DROP POLICY IF EXISTS "Owners manage legacy drafts" ON public.custom_drafts;
 CREATE POLICY "Owners manage legacy drafts"
@@ -108,6 +109,7 @@ CREATE POLICY "Owners manage legacy drafts"
   WITH CHECK (auth.uid() = owner_id);
 
 -- Templates are shared reference material, not client matter files: public read only.
+ALTER TABLE public.custom_templates ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public access to custom_templates" ON public.custom_templates;
 DROP POLICY IF EXISTS "Public read custom templates" ON public.custom_templates;
 CREATE POLICY "Public read custom templates"
@@ -115,6 +117,7 @@ CREATE POLICY "Public read custom templates"
 
 
 -- Reference template PDFs are readable as shared template assets, but anonymous writes are closed.
+ALTER TABLE public.template_pdfs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public access to template_pdfs" ON public.template_pdfs;
 DROP POLICY IF EXISTS "Public read template PDFs" ON public.template_pdfs;
 CREATE POLICY "Public read template PDFs"
