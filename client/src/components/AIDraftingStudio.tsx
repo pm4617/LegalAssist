@@ -388,7 +388,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               <input className={inputClass + ' mt-1'} value={jurisdiction} onChange={e => setJurisdiction(e.target.value)} />
             </label>
             <label className="block text-sm font-semibold">Document status
-              <select className={inputClass + ' mt-1'} value={documentStatus} onChange={e => setDocumentStatus(e.target.value as 'draft' | 'review' | 'final')}>
+              <select className={inputClass + ' mt-1'} value={documentStatus} onChange={e => { const next = e.target.value as 'draft' | 'review' | 'final'; if (next === 'final' && !window.confirm('Confirm that an advocate has independently reviewed and approved this document?')) return; setDocumentStatus(next); }}>
                 <option value="draft">Draft</option><option value="review">Ready for advocate review</option><option value="final">Approved final</option>
               </select>
             </label>
