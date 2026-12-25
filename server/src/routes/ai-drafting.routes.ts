@@ -240,7 +240,17 @@ router.get('/documents/:id/compare/:version', async (req: Request, res: Response
     const versions = await listDocumentVersions(req.authUser!.id, req.params.id);
     const previous = versions.find((item: any) => Number(item.version) === version);
     if (!previous) return res.status(404).json({ error: 'Requested version was not found.' });
-    res.json({ current: { version: current.version, content: current.content }, previous: previous.snapshot });
+    const previousContent = String(previous.snapshot?.content || '');
+    const oldLines = previousContent.split(/\\r?\\n/);
+    const newLines = current.content.split(/\\r?\\n/);
+    const changes: Array<{ line: number; before: string; after: string }> = [];
+    for (let index = 0; index < Math.max(oldLines.length, newLines.length); index += 1) {
+      const before = oldLines[index] || '';
+      const after = newLines[index] || '';
+      if (before !== after) changes.push({ line: index + 1, before, after });
+      if (changes.length >= 500) break;
+    }
+    res.json({ current: { version: current.version, content: current.content }, previous: previous.snapshot, changes });
   } catch (error: any) {
     res.status(503).json({ error: error?.message || 'Unable to compare versions.' });
   }
