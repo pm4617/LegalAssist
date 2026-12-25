@@ -150,7 +150,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
           'Content-Type': 'application/json',
           ...authHeaders(),
           ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
-        },
+        } as Record<string, string>,
         body: JSON.stringify(body),
       });
       const data = await response.json();
