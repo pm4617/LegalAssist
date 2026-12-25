@@ -72,6 +72,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     if (response.status === 401) {
       setAccessToken('');
       sessionStorage.removeItem('legalassist_access_token');
+      sessionStorage.removeItem('legalassist_user_id');
+      window.dispatchEvent(new Event('legalassist-auth-changed'));
       throw new Error(data.error || 'Your session expired. Please sign in again.');
     }
     if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
