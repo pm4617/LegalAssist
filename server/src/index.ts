@@ -287,6 +287,10 @@ app.post('/api/telegram/test', requireSupabaseUser, async (req, res) => {
 
 // Telegram Webhook Handler Endpoint (For Vercel / Serverless deployments)
 app.all('/api/telegram/webhook', async (req, res) => {
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (!webhookSecret || req.header('x-telegram-bot-api-secret-token') !== webhookSecret) {
+    return res.status(401).json({ error: 'Unauthorized Telegram webhook request.' });
+  }
   try {
     const update = req.body;
     if (update && typeof update === 'object') {
