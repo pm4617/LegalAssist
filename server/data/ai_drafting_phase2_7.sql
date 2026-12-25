@@ -112,3 +112,10 @@ DROP POLICY IF EXISTS "Public access to custom_templates" ON public.custom_templ
 DROP POLICY IF EXISTS "Public read custom templates" ON public.custom_templates;
 CREATE POLICY "Public read custom templates"
   ON public.custom_templates FOR SELECT TO anon, authenticated USING (true);
+
+
+-- Reference template PDFs are readable as shared template assets, but anonymous writes are closed.
+DROP POLICY IF EXISTS "Public access to template_pdfs" ON public.template_pdfs;
+DROP POLICY IF EXISTS "Public read template PDFs" ON public.template_pdfs;
+CREATE POLICY "Public read template PDFs"
+  ON public.template_pdfs FOR SELECT TO anon, authenticated USING (true);
