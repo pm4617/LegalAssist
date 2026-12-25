@@ -20,7 +20,7 @@ router.use(requireSupabaseUser);
 
 const requestWindows = new Map<string, { count: number; resetAt: number }>();
 function aiRateLimit(req: Request, res: Response, next: NextFunction) {
-  const key = req.authUser?.id || req.ip;
+  const key = req.authUser?.id || req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
   const entry = requestWindows.get(key);
   if (!entry || entry.resetAt <= now) {
