@@ -851,7 +851,7 @@ Extraction Rules:
     if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch('/api/drafts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...privateDraftAuthHeaders() },
+      headers: ({ 'Content-Type': 'application/json', ...privateDraftAuthHeaders() } as Record<string, string>),
       body: JSON.stringify(draft),
     }).catch((e) => console.error('Failed to save draft to backend:', e));
   };
@@ -860,7 +860,7 @@ Extraction Rules:
     if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch(`/api/drafts/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: { ...privateDraftAuthHeaders() },
+      headers: ({ ...privateDraftAuthHeaders() } as Record<string, string>),
     }).catch((e) => console.error('Failed to delete draft from backend:', e));
   };
 
@@ -868,7 +868,7 @@ Extraction Rules:
   useEffect(() => {
     const syncServerDrafts = () => {
       if (!sessionStorage.getItem('legalassist_access_token')) return;
-      fetch('/api/drafts', { headers: { ...privateDraftAuthHeaders() } })
+      fetch('/api/drafts', { headers: ({ ...privateDraftAuthHeaders() } as Record<string, string>) })
         .then((res) => res.json())
         .then((serverDrafts: DocumentDraft[]) => {
           if (Array.isArray(serverDrafts) && serverDrafts.length > 0) {
@@ -1328,7 +1328,7 @@ Extraction Rules:
       try {
         const res = await fetch('/api/documents/render', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
           body: JSON.stringify({ templateId: selectedTemplateId, facts }),
         });
         if (res.ok) {
@@ -1583,7 +1583,7 @@ Extraction Rules:
       const chosenLang = targetLang || (hasDevanagari ? 'en' : 'mr');
       const res = await fetch('/api/copilot/translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({
           documentBody: textToTranslate,
           targetLanguage: chosenLang,
@@ -1619,7 +1619,7 @@ Extraction Rules:
     try {
       const res = await fetch('/api/copilot/grammar', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({ documentBody, apiKey, templateTitle: activeTemplate?.title })
       });
       if (res.ok) {
@@ -1658,7 +1658,7 @@ Extraction Rules:
     try {
       const res = await fetch('/api/copilot/draft-clause', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({ prompt: promptText, apiKey, templateTitle: activeTemplate?.title })
       });
       if (res.ok) {
@@ -1740,7 +1740,7 @@ Always include: one to fill client details, one to audit compliance, one templat
       try {
         const res = await fetch('/api/copilot/ai-audit', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
           body: JSON.stringify({
             templateId: selectedTemplateId,
             templateTitle: activeTemplate?.title || documentTitle,
@@ -1806,7 +1806,7 @@ Always include: one to fill client details, one to audit compliance, one templat
       try {
         const res = await fetch('/api/copilot/extract', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
           body: JSON.stringify({ rawNotes, apiKey, templateId: selectedTemplateId }),
         });
         if (res.ok) {
@@ -1834,7 +1834,7 @@ Always include: one to fill client details, one to audit compliance, one templat
       // Force immediate re-render of document draft with newly extracted facts
       const renderRes = await fetch('/api/documents/render', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({ templateId: selectedTemplateId, facts: mergedFacts }),
       });
       if (renderRes.ok) {
@@ -1895,7 +1895,7 @@ Always include: one to fill client details, one to audit compliance, one templat
 
       const res = await fetch('/api/documents/export/docx', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({
           title: activeTemplate?.title || documentTitle,
           content: contentToExport,
