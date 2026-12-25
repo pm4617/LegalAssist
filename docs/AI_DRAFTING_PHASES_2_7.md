@@ -32,6 +32,7 @@ This change extends the initial AI Drafting Studio with the private document wor
 - Private document queries include the verified owner id.
 - RLS is enabled on private documents, versions, audit events and owner-scoped workspace drafts.
 - The old anonymous all-access policy on `custom_drafts` is removed by the migration.
+- Telegram bot tokens are no longer returned by the status endpoint; Telegram configuration/test endpoints require sign-in, and webhook requests require the configured Telegram secret token.
 - Shared template reads remain public; template mutations require sign-in.
 
 ### Phase 7 — Audit trail
@@ -49,6 +50,7 @@ Set these environment variables on the server deployment:
 - Or configure `DATABASE_URL` / `PGHOST` + `PGPASSWORD` for the server-side Postgres connection.
 - `GEMINI_API_KEY` — preferred server-side Gemini credential.
 - Optional `GEMINI_DRAFT_MODEL`.
+- `TELEGRAM_WEBHOOK_SECRET` — required if the existing Telegram webhook integration is used on Vercel; webhook requests are now verified against Telegram's secret-token header.
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY` or a database password in any `VITE_*` variable or browser code.
 
