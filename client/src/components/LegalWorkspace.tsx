@@ -936,7 +936,7 @@ Extraction Rules:
           }
         }
       }
-    }
+    } as Record<string, string>
 
     // 2. Next, check standard party names
     if (currentFacts.party1Name && currentFacts.party1Name.trim() && currentFacts.party1Name !== '________________________') {
@@ -1111,7 +1111,7 @@ Extraction Rules:
         headers: {
           'Content-Type': 'application/json',
           ...(apiKey ? { 'x-gemini-api-key': apiKey } : {})
-        },
+        } as Record<string, string>,
         body: JSON.stringify({
           promptText,
           templateId: activeTemplate.id,
@@ -1475,7 +1475,7 @@ Extraction Rules:
             }
           }
         }
-      }
+      } as Record<string, string>
 
       // Update React state
       setDocumentBody(safeHtml);
@@ -1817,7 +1817,7 @@ Always include: one to fill client details, one to audit compliance, one templat
         }
       } catch (e) {
         console.warn('Backend copilot extract failed, using local facts:', e);
-      }
+      } as Record<string, string>
 
       // Merge current facts, backend facts, and explicit local key-value edits
       const mergedFacts = { ...facts, ...backendFacts, ...localFacts };
