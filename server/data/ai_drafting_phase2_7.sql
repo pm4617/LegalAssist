@@ -95,3 +95,20 @@ CREATE POLICY "Owners manage case drafts"
   ON public.user_case_drafts FOR ALL TO authenticated
   USING (auth.uid() = owner_id)
   WITH CHECK (auth.uid() = owner_id);
+
+
+-- Close the pre-existing anonymous write/read path for legacy draft rows.
+-- Legacy rows remain available to server administrators for a controlled ownership migration.
+ALTER TABLE public.custom_drafts ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+DROP POLICY IF EXISTS "Public access to custom_drafts" ON public.custom_drafts;
+DROP POLICY IF EXISTS "Owners manage legacy drafts" ON public.custom_drafts;
+CREATE POLICY "Owners manage legacy drafts"
+  ON public.custom_drafts FOR ALL TO authenticated
+  USING (auth.uid() = owner_id)
+  WITH CHECK (auth.uid() = owner_id);
+
+-- Templates are shared reference material, not client matter files: public read only.
+DROP POLICY IF EXISTS "Public access to custom_templates" ON public.custom_templates;
+DROP POLICY IF EXISTS "Public read custom templates" ON public.custom_templates;
+CREATE POLICY "Public read custom templates"
+  ON public.custom_templates FOR SELECT TO anon, authenticated USING (true);
