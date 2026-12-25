@@ -827,6 +827,10 @@ Extraction Rules:
 
   // Multi-Document Draft Manager State
   const LOCAL_STORAGE_DRAFTS_KEY = 'juris_copilot_drafts_v1';
+  const privateDraftAuthHeaders = () => {
+    const token = sessionStorage.getItem('legalassist_access_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
   const [drafts, setDrafts] = useState<DocumentDraft[]>(() => {
     try {
       const saved = localStorage.getItem('juris_copilot_drafts_v1');
@@ -844,7 +848,7 @@ Extraction Rules:
   const saveDraftToBackend = (draft: DocumentDraft) => {
     fetch('/api/drafts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...privateDraftAuthHeaders() },
       body: JSON.stringify(draft),
     }).catch((e) => console.error('Failed to save draft to backend:', e));
   };
@@ -852,13 +856,14 @@ Extraction Rules:
   const deleteDraftFromBackend = (id: string) => {
     fetch(`/api/drafts/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+      headers: { ...privateDraftAuthHeaders() },
     }).catch((e) => console.error('Failed to delete draft from backend:', e));
   };
 
   // Sync server & telegram drafts live
   useEffect(() => {
     const syncServerDrafts = () => {
-      fetch('/api/drafts')
+      fetch('/api/drafts', { headers: { ...privateDraftAuthHeaders() } })
         .then((res) => res.json())
         .then((serverDrafts: DocumentDraft[]) => {
           if (Array.isArray(serverDrafts) && serverDrafts.length > 0) {
