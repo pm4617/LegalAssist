@@ -66,7 +66,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     if (!accessToken) throw new Error('Sign in to access your private document library.');
     const response = await fetch(url, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(init.headers || {}) },
+      headers: ({ 'Content-Type': 'application/json', ...authHeaders(), ...(init.headers || {}) } as Record<string, string>),
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) {
@@ -94,7 +94,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
         : `${supabaseUrl}/auth/v1/token?grant_type=password`;
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: supabaseAnonKey },
+        headers: ({ 'Content-Type': 'application/json', apikey: supabaseAnonKey } as Record<string, string>),
         body: JSON.stringify({ email, password }),
       });
       const data = await response.json();
@@ -283,7 +283,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     try {
       const response = await fetch(`/api/ai/draft/documents/${savedDocumentId}/export/${format}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
         body: JSON.stringify({ paperSize: 'legal' }),
       });
       if (!response.ok) {
