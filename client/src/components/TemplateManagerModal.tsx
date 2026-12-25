@@ -38,6 +38,10 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedTemplate, setSelectedTemplate] = useState<LegalTemplate | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const authHeaders = () => {
+    const token = sessionStorage.getItem('legalassist_access_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
 
   // Editor Modal State
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -127,7 +131,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
         // Save imported template to backend API
         const res = await fetch('/api/templates', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify(templateToSave),
         });
 
@@ -237,7 +241,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
     }
 
     try {
-      const res = await fetch(`/api/templates/${tmpl.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/templates/${tmpl.id}`, { method: 'DELETE', headers: { ...authHeaders() } });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Failed to delete template');
