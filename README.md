@@ -210,6 +210,14 @@ Then open:
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:4000
 
+## AI Drafting Studio (development branch)
+
+The AI Drafting Studio is being introduced on the `feature/ai-drafting-studio` branch. It supports blank and template-based drafting in English, Marathi and bilingual mode, followed by refinement, translation, review, private saving, version history and DOCX/PDF export.
+
+Before enabling private document storage, apply `server/data/ai_drafting_phase2_7.sql` after the existing `server/data/supabase_schema.sql`. Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and a server-only `SUPABASE_SERVICE_ROLE_KEY` (or server-side Postgres credentials). Configure `GEMINI_API_KEY` on the server for the preferred Gemini credential.
+
+The implementation and staging checklist is documented in [docs/AI_DRAFTING_PHASES_2_7.md](docs/AI_DRAFTING_PHASES_2_7.md). Do not deploy this feature to production until the migration, authentication, owner isolation, versioning, audit trail and English/Marathi exports have been tested in staging.
+
 ## Useful API Endpoints
 
 The server exposes a number of endpoints for templates, rendering, drafts, and AI features:
