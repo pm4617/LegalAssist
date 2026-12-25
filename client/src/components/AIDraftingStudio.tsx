@@ -62,7 +62,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
 
   const reviewDraft = async () => {
     const content = await request('review', { content: draft, language });
-    if (content) setDraft(content);
+    if (content) setReviewNotes(content);
   };
 
   const questions = async () => {
