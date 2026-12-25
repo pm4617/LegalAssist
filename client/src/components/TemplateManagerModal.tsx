@@ -131,7 +131,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
         // Save imported template to backend API
         const res = await fetch('/api/templates', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
           body: JSON.stringify(templateToSave),
         });
 
@@ -172,7 +172,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
     try {
       const res = await fetch(`/api/templates/${tmpl.id}/clone`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
         body: JSON.stringify({ newId, newTitle }),
       });
       if (!res.ok) {
@@ -209,7 +209,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
 
       const res = await fetch(`/api/templates/${tmpl.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
         body: JSON.stringify(updated),
       });
 
@@ -241,7 +241,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
     }
 
     try {
-      const res = await fetch(`/api/templates/${tmpl.id}`, { method: 'DELETE', headers: { ...authHeaders() } });
+      const res = await fetch(`/api/templates/${tmpl.id}`, { method: 'DELETE', headers: ({ ...authHeaders() } as Record<string, string>) });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Failed to delete template');
@@ -265,7 +265,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
 
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      headers: ({ 'Content-Type': 'application/json', ...authHeaders() } as Record<string, string>),
       body: JSON.stringify(templateToSave),
     });
 
