@@ -48,8 +48,8 @@ Set these environment variables on the server deployment:
 - `SUPABASE_ANON_KEY` — used by the browser sign-in form and server-side access-token verification.
 - `SUPABASE_SERVICE_ROLE_KEY` — server only; required for the Supabase REST fallback to write private rows while preserving RLS for browser clients.
 - Or configure `DATABASE_URL` / `PGHOST` + `PGPASSWORD` for the server-side Postgres connection.
-- `GEMINI_API_KEY` — preferred server-side Gemini credential.
-- Optional `GEMINI_DRAFT_MODEL`.
+- `GEMINI_API_KEY` — preferred server-side Gemini credential. The AI Drafting Studio currently defaults to `gemini-3.5-flash-lite`.
+- `GEMINI_DRAFT_MODEL=gemini-3.5-flash-lite` — recommended and current default for the AI Drafting Studio. If this variable is already set in Vercel, update its value; an old configured value overrides the code default.
 - `TELEGRAM_WEBHOOK_SECRET` — required if the existing Telegram webhook integration is used on Vercel; webhook requests are now verified against Telegram's secret-token header.
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY` or a database password in any `VITE_*` variable or browser code.
