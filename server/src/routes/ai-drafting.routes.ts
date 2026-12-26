@@ -326,11 +326,37 @@ type DirectDocxBlock = {
 
 function escapeDocxHtml(value: string): string {
   return value
+    .replace(/\*+/g, '')
+    .replace(/_{2,}/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function familyTreeArtifactText(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  return /family-tree|court-family-tree|वंशावृक्ष|वंशावळ|section\s+class/i.test(value);
+}
+
+function stripFamilyTreeArtifacts(content: string): string {
+  let cleaned = content
+    .replace(/\*+/g, '')
+    .replace(/_{2,}/g, '')
+    .replace(/(?:&lt;|<)section\b[\s\S]*?(?:&gt;|>)[\s\S]*?(?:&lt;\/section(?:&gt;|>)|<\/section>)/gi, '')
+    .replace(/section\s+class=["'][^"']*family-tree[^"']*["'][\s\S]*?\/section(?:&gt;|>)?/gi, '')
+    .replace(/(?:&lt;|<)\/?section\b[^]*(?:&gt;|>)?/gi, '')
+    .replace(/\/section(?:&gt;|>)?/gi, '');
+
+  cleaned = cleaned
+    .replace(/(?:&lt;|<)section\b[^]*(?:&gt;|>)?/gi, '')
+    .replace(/(?:&lt;|<)\/section(?:&gt;|>)?/gi, '');
+
+  const familyTreeTitle = /<p[^>]*>[^<]*(?:वंशावृक्ष|वंशावळ)[^<]*<\/p>/i.exec(cleaned);
+  if (familyTreeTitle) cleaned = cleaned.slice(0, familyTreeTitle.index);
+
+  return cleaned.trim();
 }
 
 function directDocxStyle(block: DirectDocxBlock): string {
@@ -407,7 +433,15 @@ function renderDirectDocxBlocks(blocks: unknown[]): string {
   let subNumberedCounter = 0;
   let prayerCounter = 0;
 
-  return blocks.map((entry) => {
+  const usableBlocks = [...blocks];
+  const familyTreeIndex = usableBlocks.findIndex((entry) => {
+    if (!entry || typeof entry !== 'object') return false;
+    const block = entry as DirectDocxBlock;
+    return familyTreeArtifactText(block.text || block.content || '');
+  });
+  if (familyTreeIndex >= 0) usableBlocks.splice(familyTreeIndex);
+
+  return usableBlocks.map((entry) => {
     if (typeof entry === 'string') {
       return `<p>${escapeDocxHtml(entry)}</p>`;
     }
@@ -463,6 +497,7 @@ function parseDirectDocxResponse(generated: string): string {
     // The provider may return HTML despite the JSON contract; use it as a fallback.
   }
   if (!documentHtml) documentHtml = normalizeGeneratedHtml(cleaned);
+  documentHtml = stripFamilyTreeArtifacts(documentHtml);
   if (/DRAFT:\s*FOR ADVOCATE REVIEW/i.test(documentHtml)) return documentHtml;
   return `<h1 style="text-align:center">DRAFT: FOR ADVOCATE REVIEW</h1>\n${documentHtml}`;
 }
@@ -655,6 +690,12 @@ Keep B to E outside the document and mark the draft
 While generating the DOCX:
 - One block per paragraph. No Markdown, HTML, tabs, repeated spaces or
   blank blocks for layout.
+- Never generate a family tree, वंशावृक्ष or वंशावळ in the draft.
+- If the template requires a family tree, output only the exact marker
+  "[FAMILY_TREE]" in the draft. The server will replace it with the existing
+  court-family-tree renderer.
+- Never emit section tags, "section class", Markdown bold markers or
+  formatting characters such as "**" or "__".
 - Do not type clause numbers. The renderer numbers "numbered",
   "sub_numbered" and "prayer" blocks. Refer to a clause by its subject
   unless its number is certain.
@@ -692,11 +733,12 @@ Do not add Markdown fences or explanatory text outside the JSON.
   try {
     const generated = await generateContentWithUsage(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT);
     let content = parseDirectDocxResponse(generated.content);
+    content = stripFamilyTreeArtifacts(content);
     if (hasFamilyTreeFacts(prompt, templateText) && !/court-family-tree-container|family-tree-table/i.test(content)) {
       const geminiKey = process.env.GEMINI_API_KEY || req.header('x-gemini-api-key');
       const familyTree = await familyTreeService.generateWithAi(prompt, geminiKey);
       if (familyTree.html) {
-        content = `${content}\n<hr data-page-break="true">\n${familyTree.html}`;
+        content = `${content.replace(/\[FAMILY_TREE\]/gi, '').trim()}\n<hr data-page-break="true">\n${familyTree.html}`;
       }
     }
     if (req.body?.previewOnly === true) {
