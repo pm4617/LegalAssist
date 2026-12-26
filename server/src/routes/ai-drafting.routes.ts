@@ -146,8 +146,6 @@ router.get('/config', (_req: Request, res: Response) => {
   res.json({ authConfigured: Boolean(url && anonKey), supabaseUrl: url, supabaseAnonKey: anonKey });
 });
 
-router.use(requireSupabaseUser);
-
 const requestWindows = new Map<string, { count: number; resetAt: number }>();
 function aiRateLimit(req: Request, res: Response, next: NextFunction) {
   const key = req.authUser?.id || req.ip || req.socket.remoteAddress || 'unknown';
@@ -792,15 +790,17 @@ Do not add Markdown fences or explanatory text outside the JSON.
     res.setHeader('X-Total-Tokens', String(generated.usage.totalTokens));
     res.setHeader('X-Gemini-Model', MODEL);
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Input-Tokens, X-Output-Tokens, X-Total-Tokens, X-Gemini-Model');
-    await logDocumentEvent(req.authUser!.id, `document_exported_${format}_direct`, undefined, {
-      documentType,
-      language,
-      templatePreserved: Boolean(templateText),
-      outputLength: content.length,
-      inputTokens: generated.usage.inputTokens,
-      outputTokens: generated.usage.outputTokens,
-      totalTokens: generated.usage.totalTokens,
-    }).catch(() => {});
+    if (req.authUser?.id) {
+      await logDocumentEvent(req.authUser.id, `document_exported_${format}_direct`, undefined, {
+        documentType,
+        language,
+        templatePreserved: Boolean(templateText),
+        outputLength: content.length,
+        inputTokens: generated.usage.inputTokens,
+        outputTokens: generated.usage.outputTokens,
+        totalTokens: generated.usage.totalTokens,
+      }).catch(() => {});
+    }
     return res.send(buffer);
   } catch (error: any) {
     const status = Number(error?.status);
@@ -845,6 +845,8 @@ router.post('/review', aiRateLimit, async (req: Request, res: Response) => {
 
 
 /** Private document library. All queries are scoped to the verified Supabase Auth user. */
+router.use(requireSupabaseUser);
+
 router.get('/documents', async (req: Request, res: Response) => {
   try {
     const documents = await listPrivateDocuments(req.authUser!.id);

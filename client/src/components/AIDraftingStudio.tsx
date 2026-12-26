@@ -27,76 +27,11 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
   const [error, setError] = useState('');
   const [tokenUsage, setTokenUsage] = useState<{ input: number; output: number; total: number } | null>(null);
 
-  const [supabaseUrl, setSupabaseUrl] = useState('');
-  const [supabaseAnonKey, setSupabaseAnonKey] = useState('');
-  const [authConfigured, setAuthConfigured] = useState(false);
-  const [accessToken, setAccessToken] = useState(() => sessionStorage.getItem('legalassist_access_token') || '');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authMessage, setAuthMessage] = useState('');
-
-
   useEffect(() => {
-    fetch('/api/ai/draft/config', { cache: 'no-store', credentials: 'same-origin' }).then(r => {
-      if (!r.ok) throw new Error(`Config request failed (${r.status})`);
-      return r.json();
-    }).then(config => {
-      setSupabaseUrl(config.supabaseUrl || '');
-      setSupabaseAnonKey(config.supabaseAnonKey || '');
-      setAuthConfigured(Boolean(config.authConfigured));
-    }).catch(() => setAuthConfigured(false));
     fetch('/api/templates').then(r => r.json()).then(items => {
       if (Array.isArray(items)) setTemplates(items);
     }).catch(() => {});
   }, []);
-
-  const authHeaders = (): Record<string, string> => accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
-
-  const authenticate = async () => {
-    setAuthBusy(true);
-    setAuthMessage('');
-    setError('');
-    try {
-      if (!authConfigured || !supabaseUrl || !supabaseAnonKey) {
-        throw new Error('Supabase Auth is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in the server environment.');
-      }
-      const endpoint = authMode === 'signup'
-        ? `${supabaseUrl}/auth/v1/signup`
-        : `${supabaseUrl}/auth/v1/token?grant_type=password`;
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: ({ 'Content-Type': 'application/json', apikey: supabaseAnonKey } as Record<string, string>),
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || 'Authentication failed.');
-      if (!data.access_token) {
-        setAuthMessage('Check your email to confirm the account, then sign in.');
-      } else {
-        setAccessToken(data.access_token);
-        sessionStorage.setItem('legalassist_access_token', data.access_token);
-        if (data.user?.id) sessionStorage.setItem('legalassist_user_id', data.user.id);
-        window.dispatchEvent(new Event('legalassist-auth-changed'));
-        setPassword('');
-        setAuthMessage('Signed in. You can now generate and download documents.');
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Unable to authenticate.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const signOut = () => {
-    setAccessToken('');
-    sessionStorage.removeItem('legalassist_access_token');
-    sessionStorage.removeItem('legalassist_user_id');
-    window.dispatchEvent(new Event('legalassist-auth-changed'));
-    setDraft(''); setPrompt(''); setTemplateText(''); setReviewNotes('');
-    setAuthMessage('Signed out.');
-  };
 
   const request = async (action: string, body: Record<string, unknown>, busyKey = action) => {
     setBusy(busyKey);
@@ -106,18 +41,11 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
         method: 'POST',
         headers: new Headers({
           'Content-Type': 'application/json',
-          ...authHeaders(),
           ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
         }),
         body: JSON.stringify(body),
       });
       const data = await response.json();
-      if (response.status === 401) {
-        setAccessToken('');
-        sessionStorage.removeItem('legalassist_access_token');
-        sessionStorage.removeItem('legalassist_user_id');
-        window.dispatchEvent(new Event('legalassist-auth-changed'));
-      }
       if (!response.ok) throw new Error(data.error || 'AI request failed.');
       return data.content as string;
     } catch (err: any) {
@@ -212,7 +140,6 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
         method: 'POST',
         headers: new Headers({
           'Content-Type': 'application/json',
-          ...authHeaders(),
         }),
         body: JSON.stringify({
           fileName: file.name,
@@ -232,7 +159,6 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
   };
 
   const exportDirect = async (format: 'docx' | 'pdf') => {
-    if (!accessToken) { setError('Sign in before generating a document.'); return; }
     if (!templateText.trim()) {
       setError(`Choose a template or paste a template format before generating the ${format.toUpperCase()}.`);
       return;
@@ -246,7 +172,6 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
         method: 'POST',
         headers: new Headers({
           'Content-Type': 'application/json',
-          ...authHeaders(),
           ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
         }),
         body: JSON.stringify({
@@ -319,30 +244,6 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
 
         <div className="grid grid-cols-1 md:grid-cols-2 min-h-0 flex-1 overflow-y-auto md:overflow-y-hidden">
           <div className="p-4 sm:p-5 space-y-4 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 md:overflow-y-auto">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-semibold">Private document account</div>
-                {accessToken ? <button onClick={signOut} className="text-xs underline">Sign out</button> : null}
-              </div>
-              {accessToken ? (
-                <div className="text-xs text-emerald-700 dark:text-emerald-300">Signed in · private library enabled</div>
-              ) : (
-                <>
-                  <div className="flex gap-2">
-                    <button onClick={() => setAuthMode('signin')} className={buttonClass + (authMode === 'signin' ? ' bg-indigo-600 text-white' : ' bg-slate-100 dark:bg-slate-800')}>Sign in</button>
-                    <button onClick={() => setAuthMode('signup')} className={buttonClass + (authMode === 'signup' ? ' bg-indigo-600 text-white' : ' bg-slate-100 dark:bg-slate-800')}>Create account</button>
-                  </div>
-                  <input className={inputClass} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" />
-                  <input className={inputClass} type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" />
-                  <button disabled={authBusy || !email || password.length < 6 || !authConfigured} onClick={authenticate} className={buttonClass + ' bg-indigo-600 text-white'}>
-                    {authBusy ? 'Please wait...' : authMode === 'signin' ? 'Sign in securely' : 'Create account'}
-                  </button>
-                  {!authConfigured && <p className="text-xs text-amber-700 dark:text-amber-300">Configure SUPABASE_URL and SUPABASE_ANON_KEY to enable sign-in.</p>}
-                </>
-              )}
-              {authMessage && <p className="text-xs text-slate-600 dark:text-slate-300">{authMessage}</p>}
-            </div>
-
             <div className="space-y-2">
               <label className="block text-sm font-semibold">Attach template file (.docx or .pdf)
                 <input
@@ -386,10 +287,10 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={createDraft} className={buttonClass + ' w-full bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
-              <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectDocx} className={buttonClass + ' w-full bg-emerald-600 text-white hover:bg-emerald-700'}>{busy === 'export-direct-docx' ? 'Generating DOCX...' : 'Generate & download DOCX'}</button>
-              <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectPdf} className={buttonClass + ' w-full bg-rose-600 text-white hover:bg-rose-700'}>{busy === 'export-direct-pdf' ? 'Generating PDF...' : 'Generate & download PDF'}</button>
-              <button disabled={!!busy || !accessToken || !prompt.trim()} onClick={questions} className={buttonClass + ' w-full bg-slate-100 dark:bg-slate-800'}>{busy === 'questions' ? 'Preparing...' : 'Identify missing facts'}</button>
+              <button disabled={!!busy || prompt.trim().length < 10 || !templateText.trim()} onClick={createDraft} className={buttonClass + ' w-full bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
+              <button disabled={!!busy || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectDocx} className={buttonClass + ' w-full bg-emerald-600 text-white hover:bg-emerald-700'}>{busy === 'export-direct-docx' ? 'Generating DOCX...' : 'Generate & download DOCX'}</button>
+              <button disabled={!!busy || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectPdf} className={buttonClass + ' w-full bg-rose-600 text-white hover:bg-rose-700'}>{busy === 'export-direct-pdf' ? 'Generating PDF...' : 'Generate & download PDF'}</button>
+              <button disabled={!!busy || !prompt.trim()} onClick={questions} className={buttonClass + ' w-full bg-slate-100 dark:bg-slate-800'}>{busy === 'questions' ? 'Preparing...' : 'Identify missing facts'}</button>
             </div>
             {error && <p role="alert" className="text-sm text-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3 rounded-lg">{error}</p>}
           </div>
@@ -416,8 +317,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
             </div>
             {reviewNotes && <div className="mt-3 rounded-lg border border-amber-300 dark:border-amber-700 p-3 max-h-40 overflow-y-auto"><div className="text-xs font-bold mb-1">AI review notes (draft unchanged)</div><pre className="whitespace-pre-wrap text-xs">{reviewNotes}</pre></div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 mt-3">
-              <button disabled={!!busy || !accessToken || !draft} onClick={reviewDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'review' ? 'Reviewing...' : 'Review'}</button>
-              <button disabled={!!busy || !accessToken || !draft || !refineInstruction.trim()} onClick={refineDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'refine' ? 'Refining...' : 'Refine'}</button>
+              <button disabled={!!busy || !draft} onClick={reviewDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'review' ? 'Reviewing...' : 'Review'}</button>
+              <button disabled={!!busy || !draft || !refineInstruction.trim()} onClick={refineDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'refine' ? 'Refining...' : 'Refine'}</button>
               <button disabled={!draft.trim()} onClick={() => onApply(toEditorHtml(draft), documentType)} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>Use this draft</button>
             </div>
             <label className="block text-xs font-semibold mt-3 text-slate-600 dark:text-slate-300">Refinement instruction
