@@ -50,7 +50,10 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   const [auditEvents, setAuditEvents] = useState<any[]>([]);
 
   useEffect(() => {
-    fetch('/api/ai/draft/config').then(r => r.json()).then(config => {
+    fetch('/api/ai/draft/config', { cache: 'no-store', credentials: 'same-origin' }).then(r => {
+      if (!r.ok) throw new Error(`Config request failed (${r.status})`);
+      return r.json();
+    }).then(config => {
       setSupabaseUrl(config.supabaseUrl || '');
       setSupabaseAnonKey(config.supabaseAnonKey || '');
       setAuthConfigured(Boolean(config.authConfigured));
@@ -308,6 +311,48 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     finally { setBusy(''); }
   };
 
+  const exportDirectDocx = async () => {
+    if (!accessToken) { setError('Sign in before generating a document.'); return; }
+    if (mode === 'template' && !templateText.trim()) {
+      setError('Choose a template or paste a template format before generating the DOCX.');
+      return;
+    }
+    setBusy('export-direct-docx');
+    setError('');
+    try {
+      const response = await fetch('/api/ai/draft/export-direct/docx', {
+        method: 'POST',
+        headers: new Headers({
+          'Content-Type': 'application/json',
+          ...authHeaders(),
+          ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
+        }),
+        body: JSON.stringify({
+          prompt,
+          documentType,
+          language,
+          templateText: mode === 'template' ? templateText : '',
+          jurisdiction,
+          paperSize: 'legal',
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'DOCX generation failed.');
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `${documentType.replace(/[^a-zA-Z0-9_-]/g, '_') || 'Legal_Document'}.docx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err: any) { setError(err.message); }
+    finally { setBusy(''); }
+  };
+
   const deleteSavedDocument = async () => {
     if (!savedDocumentId || !window.confirm('Delete this saved document and its version history?')) return;
     try {
@@ -441,6 +486,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
 
             <div className="flex flex-wrap gap-2">
               <button disabled={!!busy || !accessToken || prompt.trim().length < 10} onClick={createDraft} className={buttonClass + ' bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
+              <button disabled={!!busy || !accessToken || prompt.trim().length < 10} onClick={exportDirectDocx} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>{busy === 'export-direct-docx' ? 'Generating DOCX...' : 'Generate & download DOCX'}</button>
               <button disabled={!!busy || !accessToken || !prompt.trim()} onClick={questions} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'questions' ? 'Preparing...' : 'Identify missing facts'}</button>
             </div>
             {error && <p role="alert" className="text-sm text-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3 rounded-lg">{error}</p>}
