@@ -31,6 +31,26 @@ export class FamilyTreeService {
     return null;
   }
 
+  private normalizeTreeText(value: unknown): string {
+    return String(value || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/["“”]\s*["“”]/g, '')
+      .replace(/['‘’]\s*['‘’]/g, '')
+      .replace(/\*+/g, '')
+      .replace(/_{2,}/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private compactFamilyTreeHtml(html: string): string {
+    return html
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/>\s+/g, '>')
+      .replace(/\s+<\/([a-z])/gi, '</$1')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
   /**
    * Generates a court-standard HTML representation of a family tree (वंशावृक्ष / वंशावळ)
    * that is 100% compatible with SplitView, Headless PDF, and DOCX export.
@@ -47,7 +67,7 @@ export class FamilyTreeService {
         trimmed.includes('family-tree-table') ||
         trimmed.includes('court-family-tree-container')
       ) {
-        return trimmed;
+        return this.compactFamilyTreeHtml(trimmed);
       }
       try {
         const parsed = JSON.parse(trimmed);
@@ -67,7 +87,7 @@ export class FamilyTreeService {
       return '';
     }
 
-    const title = data.title || 'अर्जदार यांचा वंशावृक्ष/ वंशावळ';
+    const title = this.normalizeTreeText(data.title) || 'अर्जदार यांचा वंशावृक्ष/ वंशावळ';
     const htmlParts: string[] = [];
 
     // Header Title
@@ -81,11 +101,13 @@ export class FamilyTreeService {
       htmlParts.push(this.renderBranchHtml(branch));
     }
 
-    return `<div class="court-family-tree-container" style="margin: 12pt 0 18pt 0; text-align: center;">\n${htmlParts.join('\n')}\n</div>`;
+    return this.compactFamilyTreeHtml(
+      `<div class="court-family-tree-container" style="margin: 12pt 0 18pt 0; text-align: center;">\n${htmlParts.join('\n')}\n</div>`
+    );
   }
 
   private renderBranchHtml(branch: FamilyTreeBranch): string {
-    const headText = branch.head || '';
+    const headText = this.normalizeTreeText(branch.head);
     if (!headText.trim() && (!branch.children || branch.children.length === 0)) {
       return '';
     }
@@ -94,13 +116,19 @@ export class FamilyTreeService {
       if (typeof c === 'string') {
         return this.parseChildString(c);
       }
-      return c;
+      return {
+        ...c,
+        name: this.normalizeTreeText(c.name),
+        relation: c.relation ? this.normalizeTreeText(c.relation) : undefined,
+        status: c.status ? this.normalizeTreeText(c.status) : undefined,
+      };
     });
 
+    const headStatus = this.normalizeTreeText(branch.headStatus);
     let branchHtml = `
 <div class="family-tree-branch" style="text-align: center; margin-bottom: 22pt; font-family: 'Noto Sans Devanagari UI', 'Mangal', sans-serif;">
   <p class="family-tree-head" align="center" style="text-align: center; font-weight: bold; font-size: 13pt; margin-bottom: 2pt; line-height: 140%;">
-    <b>${this.escapeHtml(headText)}${branch.headStatus ? ` <span style="font-size: 11pt; font-weight: normal; color: #444;">(${this.escapeHtml(branch.headStatus)})</span>` : ''}</b>
+    <b>${this.escapeHtml(headText)}${headStatus ? ` <span style="font-size: 11pt; font-weight: normal; color: #444;">(${this.escapeHtml(headStatus)})</span>` : ''}</b>
   </p>
   <p class="family-tree-arrow" align="center" style="text-align: center; font-size: 13pt; margin: 0 0 2pt 0; line-height: 1; color: #333;">
     ↓
@@ -159,11 +187,11 @@ export class FamilyTreeService {
    * Parses string like "सौ. सुनिता (पत्नी)" or "B-विष्णू (अविवाहित मयत)" into FamilyTreeChild object.
    */
   private parseChildString(raw: string): FamilyTreeChild {
-    const s = raw.trim();
+    const s = this.normalizeTreeText(raw);
     const match = /^(.*?)\s*\((.*?)\)$/.exec(s);
     if (match) {
-      const name = match[1].trim();
-      const paren = match[2].trim();
+      const name = this.normalizeTreeText(match[1]);
+      const paren = this.normalizeTreeText(match[2]);
       const isStatus = paren.includes('मयत') || paren.includes('हयात') || paren.includes('नाहीत');
       return {
         name,
