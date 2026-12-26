@@ -225,7 +225,14 @@ function languageName(language: DraftLanguage): string {
   return 'English';
 }
 
-async function generateContent(req: Request, instruction: string, systemInstruction?: string): Promise<string> {
+async function generateContentWithUsage(req: Request, instruction: string, systemInstruction?: string): Promise<{
+  content: string;
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  };
+}> {
   const client = getClient(req);
   if (!client) {
     const error: any = new Error('Gemini is not configured. Set GEMINI_API_KEY on the server, or provide an x-gemini-api-key header for this request.');
@@ -248,7 +255,15 @@ async function generateContent(req: Request, instruction: string, systemInstruct
     error.status = 502;
     throw error;
   }
-  return content;
+  const usageMetadata = result.usageMetadata;
+  const inputTokens = Number(usageMetadata?.promptTokenCount || 0);
+  const outputTokens = Number(usageMetadata?.candidatesTokenCount || 0);
+  const totalTokens = Number(usageMetadata?.totalTokenCount || inputTokens + outputTokens);
+  return { content, usage: { inputTokens, outputTokens, totalTokens } };
+}
+
+async function generateContent(req: Request, instruction: string, systemInstruction?: string): Promise<string> {
+  return (await generateContentWithUsage(req, instruction, systemInstruction)).content;
 }
 
 async function generate(req: Request, res: Response, instruction: string) {
@@ -662,10 +677,10 @@ Do not add Markdown fences or explanatory text outside the JSON.
 `;
 
   try {
-    const generated = await generateContent(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT);
-    const content = parseDirectDocxResponse(generated);
+    const generated = await generateContentWithUsage(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT);
+    const content = parseDirectDocxResponse(generated.content);
     if (req.body?.previewOnly === true) {
-      return res.json({ content });
+      return res.json({ content, usage: generated.usage });
     }
     const isDevanagari = language === 'mr' || /[\u0900-\u097F]/.test(content);
     const buffer = format === 'pdf'
@@ -676,11 +691,19 @@ Do not add Markdown fences or explanatory text outside the JSON.
       ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(safeTitle)}.${format}"`);
+    res.setHeader('X-Input-Tokens', String(generated.usage.inputTokens));
+    res.setHeader('X-Output-Tokens', String(generated.usage.outputTokens));
+    res.setHeader('X-Total-Tokens', String(generated.usage.totalTokens));
+    res.setHeader('X-Gemini-Model', MODEL);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, X-Input-Tokens, X-Output-Tokens, X-Total-Tokens, X-Gemini-Model');
     await logDocumentEvent(req.authUser!.id, `document_exported_${format}_direct`, undefined, {
       documentType,
       language,
       templatePreserved: Boolean(templateText),
       outputLength: content.length,
+      inputTokens: generated.usage.inputTokens,
+      outputTokens: generated.usage.outputTokens,
+      totalTokens: generated.usage.totalTokens,
     }).catch(() => {});
     return res.send(buffer);
   } catch (error: any) {
