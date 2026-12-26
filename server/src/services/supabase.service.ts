@@ -152,6 +152,20 @@ export async function ensureSupabaseTables(): Promise<void> {
 
       CREATE INDEX IF NOT EXISTS idx_custom_drafts_updated_at ON public.custom_drafts(updated_at DESC);
 
+      CREATE TABLE IF NOT EXISTS public.user_case_drafts (
+        owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        template_id TEXT,
+        draft_data JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+        PRIMARY KEY (owner_id, id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_user_case_drafts_owner_updated
+        ON public.user_case_drafts(owner_id, updated_at DESC);
+
       -- Template Reference PDFs table with CASCADE delete
       CREATE TABLE IF NOT EXISTS public.template_pdfs (
         template_id TEXT PRIMARY KEY,

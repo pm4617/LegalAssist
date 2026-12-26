@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { executePgQuery, pgPool, supabaseClient } from './supabase.service.js';
+import { ensureSupabaseTables, executePgQuery, pgPool, supabaseClient } from './supabase.service.js';
 
 export interface PrivateLegalDocument {
   id: string;
@@ -201,6 +201,7 @@ export async function listDocumentAuditEvents(ownerId: string, id?: string): Pro
 
 export async function listUserCaseDrafts(ownerId: string): Promise<any[]> {
   requireStorage();
+  await ensureSupabaseTables();
   if (pgPool) {
     const result = await executePgQuery(
       'SELECT draft_data FROM public.user_case_drafts WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT 300',
@@ -216,6 +217,7 @@ export async function listUserCaseDrafts(ownerId: string): Promise<any[]> {
 
 export async function saveUserCaseDraft(ownerId: string, draft: any): Promise<any> {
   requireStorage();
+  await ensureSupabaseTables();
   const now = new Date().toISOString();
   const createdAt = draft.createdAt || now;
   const safeDraft = {
@@ -243,6 +245,7 @@ export async function saveUserCaseDraft(ownerId: string, draft: any): Promise<an
 
 export async function deleteUserCaseDraft(ownerId: string, id: string): Promise<boolean> {
   requireStorage();
+  await ensureSupabaseTables();
   if (pgPool) {
     const result = await executePgQuery('DELETE FROM public.user_case_drafts WHERE owner_id=$1 AND id=$2', [ownerId, id]);
     return (result.rowCount || 0) > 0;

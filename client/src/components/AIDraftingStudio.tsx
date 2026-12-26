@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
 type Language = 'en' | 'mr' | 'bilingual';
-type Mode = 'blank' | 'template';
 type PrivateDocument = {
   id: string; title: string; document_type: string; language: Language; jurisdiction: string;
   template_id?: string | null; facts?: Record<string, unknown>; content: string; status: string;
@@ -16,14 +15,15 @@ interface Props {
 }
 
 export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) => {
-  const [mode, setMode] = useState<Mode>('blank');
-  const [language, setLanguage] = useState<Language>('en');
-  const [documentType, setDocumentType] = useState('Legal Notice');
-  const [jurisdiction, setJurisdiction] = useState('India, Maharashtra');
-  const [documentStatus, setDocumentStatus] = useState<'draft' | 'review' | 'final'>('draft');
+  const documentType = 'Legal Document';
+  const language: Language = 'bilingual';
+  const jurisdiction = 'Maharashtra, India';
+  const documentStatus = 'draft' as const;
   const [prompt, setPrompt] = useState('');
   const [templateText, setTemplateText] = useState('');
   const [templateId, setTemplateId] = useState('');
+  const [templateFileName, setTemplateFileName] = useState('');
+  const [templateFileBusy, setTemplateFileBusy] = useState(false);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [draft, setDraft] = useState('');
   const [reviewNotes, setReviewNotes] = useState('');
@@ -180,18 +180,13 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   };
 
   const createDraft = async () => {
-    const content = await request('create', { prompt, documentType, language, mode, templateText, jurisdiction });
-    if (content) { setDraft(content); setReviewNotes(''); setDocumentStatus('draft'); setSavedDocumentId(''); setSavedVersion(0); setCompareVersionNumber(0); }
+    const content = await request('create', { prompt, documentType, language, mode: 'template', templateText, jurisdiction });
+    if (content) { setDraft(content); setReviewNotes(''); setSavedDocumentId(''); setSavedVersion(0); setCompareVersionNumber(0); }
   };
 
   const refineDraft = async () => {
     const content = await request('refine', { content: draft, instruction: refineInstruction, language });
-    if (content) { setDraft(content); setRefineInstruction(''); setReviewNotes(''); setDocumentStatus('draft'); }
-  };
-
-  const translateDraft = async (targetLanguage: 'en' | 'mr') => {
-    const content = await request('translate', { content: draft, targetLanguage });
-    if (content) { setDraft(content); setReviewNotes(''); setDocumentStatus('draft'); }
+    if (content) { setDraft(content); setRefineInstruction(''); setReviewNotes(''); }
   };
 
   const reviewDraft = async () => {
@@ -206,15 +201,60 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
 
   const selectTemplate = async (id: string) => {
     setTemplateId(id);
+    setTemplateFileName('');
     if (!id) { setTemplateText(''); return; }
     try {
       const response = await fetch(`/api/templates/${encodeURIComponent(id)}`);
       const template = await response.json();
       if (!response.ok) throw new Error(template.error || 'Unable to load template.');
       setTemplateText(template.templateText || '');
-      setDocumentType(template.title || 'Legal document');
-      if (template.language) setLanguage(template.language);
     } catch (err: any) { setError(err.message); }
+  };
+
+  const attachTemplateFile = async (file: File) => {
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (!extension || !['docx', 'pdf'].includes(extension)) {
+      setError('Only .docx and .pdf template files are supported.');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setError('Template file exceeds the 3 MB upload limit.');
+      return;
+    }
+
+    setTemplateFileBusy(true);
+    setError('');
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          resolve(result.includes(',') ? result.split(',')[1] : '');
+        };
+        reader.onerror = () => reject(reader.error || new Error('Unable to read the template file.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/ai/draft/template-file', {
+        method: 'POST',
+        headers: new Headers({
+          'Content-Type': 'application/json',
+          ...authHeaders(),
+        }),
+        body: JSON.stringify({
+          fileName: file.name,
+          base64,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Unable to read the template file.');
+      setTemplateId('');
+      setTemplateText(data.templateText || '');
+      setTemplateFileName(file.name);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to attach the template file.');
+    } finally {
+      setTemplateFileBusy(false);
+    }
   };
 
   const saveDocument = async () => {
@@ -249,10 +289,6 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     try {
       const saved = await privateRequest(`/api/ai/draft/documents/${id}`);
       setDraft(saved.content || '');
-      setDocumentType(saved.document_type || saved.title || 'Legal document');
-      setLanguage(saved.language || 'en');
-      setJurisdiction(saved.jurisdiction || 'India');
-      setDocumentStatus(saved.status || 'draft');
       setTemplateId(saved.template_id || '');
       setPrompt(String(saved.facts?.intakeNotes || ''));
       setSavedDocumentId(saved.id);
@@ -313,7 +349,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
 
   const exportDirectDocx = async () => {
     if (!accessToken) { setError('Sign in before generating a document.'); return; }
-    if (mode === 'template' && !templateText.trim()) {
+    if (!templateText.trim()) {
       setError('Choose a template or paste a template format before generating the DOCX.');
       return;
     }
@@ -331,7 +367,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
           prompt,
           documentType,
           language,
-          templateText: mode === 'template' ? templateText : '',
+          templateText,
           jurisdiction,
           paperSize: 'legal',
         }),
@@ -442,33 +478,22 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               {auditEvents.length > 0 && <details className="text-xs"><summary className="cursor-pointer">Audit activity ({auditEvents.length})</summary><ul className="mt-2 space-y-1">{auditEvents.map((e, i) => <li key={i}>{e.action} · {new Date(e.created_at).toLocaleString()}</li>)}</ul></details>}
             </div>}
 
-            <div className="flex gap-2">
-              <button onClick={() => { setMode('blank'); setTemplateId(''); setTemplateText(''); }} className={`${buttonClass} ${mode === 'blank' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>Draft from scratch</button>
-              <button onClick={() => setMode('template')} className={`${buttonClass} ${mode === 'template' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>Use template</button>
-            </div>
-
-            <label className="block text-sm font-semibold">Document type
-              <select className={inputClass + ' mt-1'} value={documentType} onChange={e => setDocumentType(e.target.value)}>
-                {['Legal Notice','Civil Petition','Affidavit','Bail Application','Family Court Petition','Commercial Agreement','Written Statement','Application','Other'].map(x => <option key={x}>{x}</option>)}
-              </select>
-            </label>
-
-            <label className="block text-sm font-semibold">Drafting language
-              <select className={inputClass + ' mt-1'} value={language} onChange={e => setLanguage(e.target.value as Language)}>
-                <option value="en">English</option><option value="mr">Marathi (मराठी)</option><option value="bilingual">English + Marathi</option>
-              </select>
-            </label>
-
-            <label className="block text-sm font-semibold">Jurisdiction
-              <input className={inputClass + ' mt-1'} value={jurisdiction} onChange={e => setJurisdiction(e.target.value)} />
-            </label>
-            <label className="block text-sm font-semibold">Document status
-              <select className={inputClass + ' mt-1'} value={documentStatus} onChange={e => { const next = e.target.value as 'draft' | 'review' | 'final'; if (next === 'final' && !window.confirm('Confirm that an advocate has independently reviewed and approved this document?')) return; setDocumentStatus(next); }}>
-                <option value="draft">Draft</option><option value="review">Ready for advocate review</option><option value="final">Approved final</option>
-              </select>
-            </label>
-
-            {mode === 'template' && <div className="space-y-2">
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold">Attach template file (.docx or .pdf)
+                <input
+                  type="file"
+                  accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
+                  disabled={templateFileBusy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void attachTemplateFile(file);
+                    e.target.value = '';
+                  }}
+                  className={inputClass + ' mt-1'}
+                />
+              </label>
+              {templateFileBusy && <p className="text-xs text-indigo-700 dark:text-indigo-300">Reading template file...</p>}
+              {templateFileName && <p className="text-xs text-slate-500">Attached: {templateFileName}</p>}
               <label className="block text-sm font-semibold">Choose an existing LegalAssist template
                 <select className={inputClass + ' mt-1'} value={templateId} onChange={e => selectTemplate(e.target.value)}>
                   <option value="">Choose a template...</option>
@@ -478,15 +503,15 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               <label className="block text-sm font-semibold">Template text (editable)
                 <textarea className={inputClass + ' mt-1 min-h-24'} value={templateText} onChange={e => setTemplateText(e.target.value)} placeholder="Select a template or paste a prescribed format..." />
               </label>
-            </div>}
+            </div>
 
             <label className="block text-sm font-semibold">Case facts and drafting instructions
               <textarea className={inputClass + ' mt-1 min-h-48'} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Describe the parties, facts, dates, events, relief sought, relevant documents and any special instructions..." />
             </label>
 
             <div className="flex flex-wrap gap-2">
-              <button disabled={!!busy || !accessToken || prompt.trim().length < 10} onClick={createDraft} className={buttonClass + ' bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
-              <button disabled={!!busy || !accessToken || prompt.trim().length < 10} onClick={exportDirectDocx} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>{busy === 'export-direct-docx' ? 'Generating DOCX...' : 'Generate & download DOCX'}</button>
+              <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={createDraft} className={buttonClass + ' bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
+              <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectDocx} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>{busy === 'export-direct-docx' ? 'Generating DOCX...' : 'Generate & download DOCX'}</button>
               <button disabled={!!busy || !accessToken || !prompt.trim()} onClick={questions} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'questions' ? 'Preparing...' : 'Identify missing facts'}</button>
             </div>
             {error && <p role="alert" className="text-sm text-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3 rounded-lg">{error}</p>}
@@ -501,7 +526,6 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
             {reviewNotes && <div className="mt-3 rounded-lg border border-amber-300 dark:border-amber-700 p-3 max-h-40 overflow-y-auto"><div className="text-xs font-bold mb-1">AI review notes (draft unchanged)</div><pre className="whitespace-pre-wrap text-xs">{reviewNotes}</pre></div>}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
               <button disabled={!!busy || !accessToken || !draft} onClick={reviewDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'review' ? 'Reviewing...' : 'Review'}</button>
-              <button disabled={!!busy || !accessToken || !draft} onClick={() => translateDraft(language === 'mr' ? 'en' : 'mr')} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>Translate</button>
               <button disabled={!!busy || !accessToken || !draft || !refineInstruction.trim()} onClick={refineDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'refine' ? 'Refining...' : 'Refine'}</button>
               <button disabled={!draft.trim()} onClick={() => onApply(toEditorHtml(draft), documentType)} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>Use this draft</button>
             </div>
