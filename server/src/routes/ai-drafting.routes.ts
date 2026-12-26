@@ -220,9 +220,8 @@ function normalizeTemplateText(value: string): string {
     .slice(0, MAX_DOCUMENT_CHARS);
 }
 
-function hasFamilyTreeFacts(prompt: string, templateText: string): boolean {
-  const combined = `${prompt}\n${templateText}`;
-  return /वंशावृक्ष|वंशावळ|family.?tree|मयत|वारसदार|वारस\b/i.test(combined);
+function hasFamilyTreePlaceholder(templateText: string): boolean {
+  return /(?:\{|&lbrace;|&#123;|&#x7b;)(?:<[^>]*>|\s)*(?:familyTree|family_tree|वंशावळ|वंशावृक्ष)(?:<[^>]*>|\s)*(?:\}|&rbrace;|&#125;|&#x7d;)/i.test(templateText);
 }
 
 function languageName(language: DraftLanguage): string {
@@ -484,7 +483,8 @@ function parseDirectDocxResponse(generated: string): string {
 
   let documentHtml = '';
   try {
-    const parsed = JSON.parse(cleaned);
+    const jsonPrefix = extractJsonObject(cleaned);
+    const parsed = JSON.parse(jsonPrefix || cleaned);
     const draft = parsed?.draft ?? parsed?.document ?? parsed?.draftDocument;
     if (typeof draft === 'string') documentHtml = normalizeGeneratedHtml(draft);
     if (draft && typeof draft === 'object') {
@@ -500,6 +500,40 @@ function parseDirectDocxResponse(generated: string): string {
   documentHtml = stripFamilyTreeArtifacts(documentHtml);
   if (/DRAFT:\s*FOR ADVOCATE REVIEW/i.test(documentHtml)) return documentHtml;
   return `<h1 style="text-align:center">DRAFT: FOR ADVOCATE REVIEW</h1>\n${documentHtml}`;
+}
+
+function extractJsonObject(value: string): string {
+  const start = value.indexOf('{');
+  if (start < 0) return '';
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let index = start; index < value.length; index++) {
+    const char = value[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === '\\') {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return value.slice(start, index + 1);
+    }
+  }
+
+  return '';
 }
 
 /**
@@ -734,7 +768,7 @@ Do not add Markdown fences or explanatory text outside the JSON.
     const generated = await generateContentWithUsage(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT);
     let content = parseDirectDocxResponse(generated.content);
     content = stripFamilyTreeArtifacts(content);
-    if (hasFamilyTreeFacts(prompt, templateText) && !/court-family-tree-container|family-tree-table/i.test(content)) {
+    if (hasFamilyTreePlaceholder(templateText) && !/court-family-tree-container|family-tree-table/i.test(content)) {
       const geminiKey = process.env.GEMINI_API_KEY || req.header('x-gemini-api-key');
       const familyTree = await familyTreeService.generateWithAi(prompt, geminiKey);
       if (familyTree.html) {
