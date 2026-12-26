@@ -482,10 +482,13 @@ Requirements:
 });
 
 /**
- * POST /api/ai/draft/export-direct/docx
- * Generates a template-preserving HTML draft and downloads it as DOCX immediately.
+ * POST /api/ai/draft/export-direct/:format
+ * Generates a template-preserving draft and downloads it as DOCX or PDF immediately.
  */
-router.post('/export-direct/docx', aiRateLimit, async (req: Request, res: Response) => {
+async function directExportHandler(req: Request, res: Response) {
+  const format = req.params.format === 'pdf' ? 'pdf' : req.params.format === 'docx' ? 'docx' : '';
+  if (!format) return res.status(400).json({ error: 'Supported direct export formats are docx and pdf.' });
+
   const prompt = textField(req.body?.prompt);
   const documentType = textField(req.body?.documentType, 180) || 'Legal document';
   const language = (['en', 'mr', 'bilingual'].includes(req.body?.language) ? req.body.language : 'en') as DraftLanguage;
@@ -665,16 +668,15 @@ Do not add Markdown fences or explanatory text outside the JSON.
       return res.json({ content });
     }
     const isDevanagari = language === 'mr' || /[\u0900-\u097F]/.test(content);
-    const buffer = await exportService.generateDocx({
-      title: documentType,
-      content,
-      isDevanagari,
-      paperSize,
-    });
+    const buffer = format === 'pdf'
+      ? await exportService.generatePdf({ title: documentType, content, paperSize })
+      : await exportService.generateDocx({ title: documentType, content, isDevanagari, paperSize });
     const safeTitle = documentType.replace(/[^a-zA-Z0-9_\u0900-\u097F-]/g, '_').slice(0, 60) || 'Legal_Document';
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(safeTitle)}.docx"`);
-    await logDocumentEvent(req.authUser!.id, 'document_exported_docx_direct', undefined, {
+    res.setHeader('Content-Type', format === 'pdf'
+      ? 'application/pdf'
+      : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(safeTitle)}.${format}"`);
+    await logDocumentEvent(req.authUser!.id, `document_exported_${format}_direct`, undefined, {
       documentType,
       language,
       templatePreserved: Boolean(templateText),
@@ -684,11 +686,13 @@ Do not add Markdown fences or explanatory text outside the JSON.
   } catch (error: any) {
     const status = Number(error?.status);
     return res.status(status >= 400 && status < 600 ? status : 502).json({
-      error: typeof error?.message === 'string' ? error.message.slice(0, 500) : 'DOCX generation failed.',
-      code: error?.code || 'DOCX_GENERATION_FAILED',
+      error: typeof error?.message === 'string' ? error.message.slice(0, 500) : `${format.toUpperCase()} generation failed.`,
+      code: error?.code || `${format.toUpperCase()}_GENERATION_FAILED`,
     });
   }
-});
+}
+
+router.post('/export-direct/:format', aiRateLimit, directExportHandler);
 
 router.post('/questions', aiRateLimit, async (req: Request, res: Response) => {
   const prompt = textField(req.body?.prompt);

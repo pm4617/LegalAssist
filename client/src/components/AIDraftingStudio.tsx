@@ -230,18 +230,18 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
     }
   };
 
-  const exportDirectDocx = async () => {
+  const exportDirect = async (format: 'docx' | 'pdf') => {
     if (!accessToken) { setError('Sign in before generating a document.'); return; }
     if (!templateText.trim()) {
-      setError('Choose a template or paste a template format before generating the DOCX.');
+      setError(`Choose a template or paste a template format before generating the ${format.toUpperCase()}.`);
       return;
     }
     const facts = await translateFactsToMarathi();
     if (facts === null) return;
-    setBusy('export-direct-docx');
+    setBusy(`export-direct-${format}`);
     setError('');
     try {
-      const response = await fetch('/api/ai/draft/export-direct/docx', {
+      const response = await fetch(`/api/ai/draft/export-direct/${format}`, {
         method: 'POST',
         headers: new Headers({
           'Content-Type': 'application/json',
@@ -259,13 +259,13 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || 'DOCX generation failed.');
+        throw new Error(data.error || `${format.toUpperCase()} generation failed.`);
       }
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
-      link.download = `${documentType.replace(/[^a-zA-Z0-9_-]/g, '_') || 'Legal_Document'}.docx`;
+      link.download = `${documentType.replace(/[^a-zA-Z0-9_-]/g, '_') || 'Legal_Document'}.${format}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -273,6 +273,9 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
     } catch (err: any) { setError(err.message); }
     finally { setBusy(''); }
   };
+
+  const exportDirectDocx = () => exportDirect('docx');
+  const exportDirectPdf = () => exportDirect('pdf');
 
   const toEditorHtml = (plainText: string) => {
     if (/^<(?:h[1-6]|p|div|table|section|article|hr)\b/i.test(plainText.trim())) {
@@ -369,6 +372,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
             <div className="flex flex-wrap gap-2">
               <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={createDraft} className={buttonClass + ' bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
               <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectDocx} className={buttonClass + ' bg-emerald-600 text-white hover:bg-emerald-700'}>{busy === 'export-direct-docx' ? 'Generating DOCX...' : 'Generate & download DOCX'}</button>
+              <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={exportDirectPdf} className={buttonClass + ' bg-rose-600 text-white hover:bg-rose-700'}>{busy === 'export-direct-pdf' ? 'Generating PDF...' : 'Generate & download PDF'}</button>
               <button disabled={!!busy || !accessToken || !prompt.trim()} onClick={questions} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'questions' ? 'Preparing...' : 'Identify missing facts'}</button>
             </div>
             {error && <p role="alert" className="text-sm text-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3 rounded-lg">{error}</p>}
