@@ -26,6 +26,10 @@
             "dest": "server/src/index.ts"
         },
         {
+            "src": "/ailegalstudio",
+            "dest": "client/index.html"
+        },
+        {
             "src": "/(.*)",
             "dest": "client/$1"
         }

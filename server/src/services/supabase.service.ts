@@ -166,6 +166,51 @@ export async function ensureSupabaseTables(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_user_case_drafts_owner_updated
         ON public.user_case_drafts(owner_id, updated_at DESC);
 
+      CREATE TABLE IF NOT EXISTS public.legal_documents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        document_type TEXT NOT NULL DEFAULT 'Legal document',
+        language TEXT NOT NULL DEFAULT 'en',
+        jurisdiction TEXT NOT NULL DEFAULT 'India',
+        template_id TEXT,
+        facts JSONB NOT NULL DEFAULT '{}'::jsonb,
+        content TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'draft',
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_legal_documents_owner_updated
+        ON public.legal_documents(owner_id, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS public.legal_document_versions (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        document_id UUID NOT NULL REFERENCES public.legal_documents(id) ON DELETE CASCADE,
+        owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+        version INTEGER NOT NULL,
+        snapshot JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+        created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+        UNIQUE(document_id, version)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_legal_document_versions_owner
+        ON public.legal_document_versions(owner_id, document_id, version DESC);
+
+      CREATE TABLE IF NOT EXISTS public.legal_document_audit_events (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+        document_id UUID REFERENCES public.legal_documents(id) ON DELETE SET NULL,
+        action TEXT NOT NULL,
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_legal_document_audit_owner_created
+        ON public.legal_document_audit_events(owner_id, created_at DESC);
+
       -- Template Reference PDFs table with CASCADE delete
       CREATE TABLE IF NOT EXISTS public.template_pdfs (
         template_id TEXT PRIMARY KEY,

@@ -12,9 +12,10 @@ interface Props {
   apiKey?: string;
   onClose: () => void;
   onApply: (content: string, title: string) => void;
+  fullScreen?: boolean;
 }
 
-export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) => {
+export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fullScreen = false }) => {
   const documentType = 'Legal Document';
   const language: Language = 'bilingual';
   const jurisdiction = 'Maharashtra, India';
@@ -148,8 +149,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     if (accessToken) loadSavedDocuments();
   }, [accessToken]);
 
-  const request = async (action: string, body: Record<string, unknown>) => {
-    setBusy(action);
+  const request = async (action: string, body: Record<string, unknown>, busyKey = action) => {
+    setBusy(busyKey);
     setError('');
     try {
       const response = await fetch(`/api/ai/draft/${action}`, {
@@ -180,7 +181,17 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   };
 
   const createDraft = async () => {
-    const content = await request('create', { prompt, documentType, language, mode: 'template', templateText, jurisdiction });
+    const facts = await translateFactsToMarathi();
+    if (facts === null) return;
+    const content = await request('export-direct/docx', {
+      prompt: facts,
+      documentType,
+      language,
+      templateText,
+      jurisdiction,
+      paperSize: 'legal',
+      previewOnly: true,
+    }, 'create');
     if (content) { setDraft(content); setReviewNotes(''); setSavedDocumentId(''); setSavedVersion(0); setCompareVersionNumber(0); }
   };
 
@@ -195,8 +206,23 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
   };
 
   const questions = async () => {
-    const content = await request('questions', { prompt, documentType, language });
+    const facts = await translateFactsToMarathi();
+    if (facts === null) return;
+    const content = await request('questions', { prompt: facts, documentType, language });
     if (content) setDraft(content);
+  };
+
+  const translateFactsToMarathi = async (): Promise<string | null> => {
+    const facts = prompt.trim();
+    if (!facts || !/[A-Za-z]/.test(facts)) return facts;
+
+    const translated = await request('translate', {
+      content: facts,
+      targetLanguage: 'mr',
+    });
+    if (!translated) return null;
+    setPrompt(translated);
+    return translated;
   };
 
   const selectTemplate = async (id: string) => {
@@ -353,6 +379,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
       setError('Choose a template or paste a template format before generating the DOCX.');
       return;
     }
+    const facts = await translateFactsToMarathi();
+    if (facts === null) return;
     setBusy('export-direct-docx');
     setError('');
     try {
@@ -364,7 +392,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
           ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
         }),
         body: JSON.stringify({
-          prompt,
+          prompt: facts,
           documentType,
           language,
           templateText,
@@ -398,23 +426,32 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
     } catch (err: any) { setError(err.message); }
   };
 
-  const toEditorHtml = (plainText: string) => plainText
-    .split(/\r?\n\s*\r?\n/)
-    .map(paragraph => paragraph.trim())
-    .filter(Boolean)
-    .map(paragraph => `<p>${paragraph
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\r?\n/g, '<br/>')}</p>`)
-    .join('');
+  const toEditorHtml = (plainText: string) => {
+    if (/^<(?:h[1-6]|p|div|table|section|article|hr)\b/i.test(plainText.trim())) {
+      return plainText;
+    }
+    return plainText
+      .split(/\r?\n\s*\r?\n/)
+      .map(paragraph => paragraph.trim())
+      .filter(Boolean)
+      .map(paragraph => `<p>${paragraph
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\r?\n/g, '<br />')}</p>`)
+      .join('');
+  };
 
   const inputClass = 'w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100';
   const buttonClass = 'rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50 transition';
 
   return (
-    <div className="fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-      <section className="w-full max-w-6xl max-h-[94vh] overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col">
+    <div className={fullScreen
+      ? 'fixed inset-0 z-[100] bg-white dark:bg-slate-900 flex items-center justify-center'
+      : 'fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6'}>
+      <section className={fullScreen
+        ? 'w-full h-full max-w-none max-h-none overflow-hidden bg-white dark:bg-slate-900 flex flex-col'
+        : 'w-full max-w-6xl max-h-[94vh] overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col'}>
         <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-700">
           <div>
             <h2 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2"><span>✦</span> AI Legal Drafting Studio</h2>
@@ -508,6 +545,7 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
             <label className="block text-sm font-semibold">Case facts and drafting instructions
               <textarea className={inputClass + ' mt-1 min-h-48'} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Describe the parties, facts, dates, events, relief sought, relevant documents and any special instructions..." />
             </label>
+            {busy === 'translate' && <p className="text-xs text-indigo-700 dark:text-indigo-300">Translating case facts to Marathi...</p>}
 
             <div className="flex flex-wrap gap-2">
               <button disabled={!!busy || !accessToken || prompt.trim().length < 10 || !templateText.trim()} onClick={createDraft} className={buttonClass + ' bg-indigo-600 text-white hover:bg-indigo-700'}>{busy === 'create' ? 'Generating...' : '✦ Generate document'}</button>
@@ -522,7 +560,21 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply }) 
               <h3 className="font-semibold text-slate-900 dark:text-white">Draft preview</h3>
               <span className="text-xs text-slate-500">{draft.length.toLocaleString()} characters</span>
             </div>
-            <textarea className={inputClass + ' flex-1 min-h-[320px] resize-y font-mono text-xs leading-6'} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Your AI-generated draft will appear here. You can edit it before applying it to the LegalAssist document editor." />
+            <div className="flex-1 min-h-[420px] overflow-auto rounded-xl bg-slate-200 dark:bg-slate-950 p-4">
+              {draft ? (
+                <div
+                  className="document-page paper-legal mx-auto w-full max-w-[816px]"
+                  contentEditable
+                  suppressContentEditableWarning
+                  onInput={(event) => setDraft(event.currentTarget.innerHTML)}
+                  dangerouslySetInnerHTML={{ __html: toEditorHtml(draft) }}
+                />
+              ) : (
+                <div className="min-h-[320px] flex items-center justify-center text-sm text-slate-500">
+                  Your AI-generated draft will appear here.
+                </div>
+              )}
+            </div>
             {reviewNotes && <div className="mt-3 rounded-lg border border-amber-300 dark:border-amber-700 p-3 max-h-40 overflow-y-auto"><div className="text-xs font-bold mb-1">AI review notes (draft unchanged)</div><pre className="whitespace-pre-wrap text-xs">{reviewNotes}</pre></div>}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
               <button disabled={!!busy || !accessToken || !draft} onClick={reviewDraft} className={buttonClass + ' bg-slate-100 dark:bg-slate-800'}>{busy === 'review' ? 'Reviewing...' : 'Review'}</button>

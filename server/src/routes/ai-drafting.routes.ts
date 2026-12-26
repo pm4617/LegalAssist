@@ -156,47 +156,47 @@ function aiRateLimit(req: Request, res: Response, next: NextFunction) {
     requestWindows.set(key, { count: 1, resetAt: now + 60_000 });
     return next();
   }
-
-  router.post('/template-file', aiRateLimit, async (req: Request, res: Response) => {
-    const fileName = textField(req.body?.fileName, 255);
-    const base64 = textField(req.body?.base64, 5 * 1024 * 1024);
-    const extension = fileName.toLowerCase().split('.').pop() || '';
-
-    if (!base64) return res.status(400).json({ error: 'Choose a DOCX or PDF template file.' });
-    if (!['docx', 'pdf'].includes(extension)) {
-      return res.status(400).json({ error: 'Only .docx and .pdf template files are supported.' });
-    }
-
-    try {
-      const buffer = Buffer.from(base64, 'base64');
-      if (buffer.length === 0) return res.status(400).json({ error: 'The selected template file is empty.' });
-      if (buffer.length > MAX_TEMPLATE_FILE_BYTES) {
-        return res.status(413).json({ error: 'Template file exceeds the 3 MB upload limit.' });
-      }
-
-      let templateText = '';
-      if (extension === 'docx') {
-        const converted = await mammoth.convertToHtml({ buffer });
-        templateText = converted.value;
-      } else {
-        const parsed = await pdfParse(buffer);
-        templateText = parsed.text;
-      }
-
-      templateText = normalizeTemplateText(templateText);
-      if (!templateText) return res.status(422).json({ error: 'No readable template text was found in the selected file.' });
-      return res.json({ fileName, templateText });
-    } catch (error: any) {
-      return res.status(422).json({
-        error: error?.message || 'Unable to read the selected template file.',
-        code: 'TEMPLATE_FILE_PARSE_FAILED',
-      });
-    }
-  });
   if (entry.count >= 12) return res.status(429).json({ error: 'AI request limit reached. Please wait one minute and try again.', code: 'RATE_LIMITED' });
   entry.count += 1;
   return next();
 }
+
+router.post('/template-file', aiRateLimit, async (req: Request, res: Response) => {
+  const fileName = textField(req.body?.fileName, 255);
+  const base64 = textField(req.body?.base64, 5 * 1024 * 1024);
+  const extension = fileName.toLowerCase().split('.').pop() || '';
+
+  if (!base64) return res.status(400).json({ error: 'Choose a DOCX or PDF template file.' });
+  if (!['docx', 'pdf'].includes(extension)) {
+    return res.status(400).json({ error: 'Only .docx and .pdf template files are supported.' });
+  }
+
+  try {
+    const buffer = Buffer.from(base64, 'base64');
+    if (buffer.length === 0) return res.status(400).json({ error: 'The selected template file is empty.' });
+    if (buffer.length > MAX_TEMPLATE_FILE_BYTES) {
+      return res.status(413).json({ error: 'Template file exceeds the 3 MB upload limit.' });
+    }
+
+    let templateText = '';
+    if (extension === 'docx') {
+      const converted = await mammoth.convertToHtml({ buffer });
+      templateText = converted.value;
+    } else {
+      const parsed = await pdfParse(buffer);
+      templateText = parsed.text;
+    }
+
+    templateText = normalizeTemplateText(templateText);
+    if (!templateText) return res.status(422).json({ error: 'No readable template text was found in the selected file.' });
+    return res.json({ fileName, templateText });
+  } catch (error: any) {
+    return res.status(422).json({
+      error: error?.message || 'Unable to read the selected template file.',
+      code: 'TEMPLATE_FILE_PARSE_FAILED',
+    });
+  }
+});
 
 type DraftLanguage = 'en' | 'mr' | 'bilingual';
 
@@ -661,6 +661,9 @@ Do not add Markdown fences or explanatory text outside the JSON.
   try {
     const generated = await generateContent(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT);
     const content = parseDirectDocxResponse(generated);
+    if (req.body?.previewOnly === true) {
+      return res.json({ content });
+    }
     const isDevanagari = language === 'mr' || /[\u0900-\u097F]/.test(content);
     const buffer = await exportService.generateDocx({
       title: documentType,

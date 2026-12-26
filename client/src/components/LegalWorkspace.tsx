@@ -118,6 +118,23 @@ export const LegalWorkspace: React.FC<LegalWorkspaceProps> = ({
   const [transliteratingField, setTransliteratingField] = useState<string | null>(null);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
 
+  useEffect(() => {
+    const pendingDraft = sessionStorage.getItem('legalassist_pending_draft');
+    if (!pendingDraft) return;
+    try {
+      const parsed = JSON.parse(pendingDraft);
+      if (typeof parsed.content === 'string') {
+        setDocumentBody(parsed.content);
+        setDocumentTitle(typeof parsed.title === 'string' ? parsed.title : 'Legal Document');
+        setViewMode('preview');
+      }
+    } catch {
+      // Ignore malformed pending draft data.
+    } finally {
+      sessionStorage.removeItem('legalassist_pending_draft');
+    }
+  }, []);
+
   // Samrat Legal Layout & Narrative Prompt drafting states
   const [activeLeftTab, setActiveLeftTab] = useState<'prompt' | 'form'>('prompt');
   const [promptText, setPromptText] = useState<string>('');

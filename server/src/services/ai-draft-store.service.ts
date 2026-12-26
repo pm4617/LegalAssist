@@ -25,6 +25,7 @@ function requireStorage() {
 
 export async function listPrivateDocuments(ownerId: string): Promise<PrivateLegalDocument[]> {
   requireStorage();
+  await ensureSupabaseTables();
   if (pgPool) {
     const result = await executePgQuery(
       'SELECT id, title, document_type, language, jurisdiction, template_id, facts, content, status, version, created_at, updated_at FROM public.legal_documents WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 200',
@@ -41,6 +42,7 @@ export async function listPrivateDocuments(ownerId: string): Promise<PrivateLega
 
 export async function getPrivateDocument(ownerId: string, id: string): Promise<PrivateLegalDocument | null> {
   requireStorage();
+  await ensureSupabaseTables();
   if (pgPool) {
     const result = await executePgQuery(
       'SELECT id, title, document_type, language, jurisdiction, template_id, facts, content, status, version, created_at, updated_at FROM public.legal_documents WHERE owner_id = $1 AND id = $2 LIMIT 1',
@@ -67,6 +69,7 @@ export async function savePrivateDocument(ownerId: string, input: {
   status?: 'draft' | 'review' | 'final';
 }): Promise<PrivateLegalDocument> {
   requireStorage();
+  await ensureSupabaseTables();
   const now = new Date().toISOString();
   const facts = input.facts || {};
   const status = input.status || 'draft';
@@ -135,6 +138,7 @@ export async function savePrivateDocument(ownerId: string, input: {
 
 export async function deletePrivateDocument(ownerId: string, id: string): Promise<boolean> {
   requireStorage();
+  await ensureSupabaseTables();
   if (pgPool) {
     const result = await executePgQuery('DELETE FROM public.legal_documents WHERE owner_id=$1 AND id=$2', [ownerId, id]);
     return (result.rowCount || 0) > 0;
@@ -147,6 +151,7 @@ export async function deletePrivateDocument(ownerId: string, id: string): Promis
 
 export async function listDocumentVersions(ownerId: string, id: string): Promise<any[]> {
   requireStorage();
+  await ensureSupabaseTables();
   const doc = await getPrivateDocument(ownerId, id);
   if (!doc) throw new Error('Document not found.');
   if (pgPool) {
@@ -165,6 +170,7 @@ export async function listDocumentVersions(ownerId: string, id: string): Promise
 
 export async function logDocumentEvent(ownerId: string, action: string, documentId?: string, metadata: Record<string, unknown> = {}) {
   requireStorage();
+  await ensureSupabaseTables();
   const safeMetadata = {
     ...metadata,
     // Deliberately never store prompts, full document text, access tokens, or API keys.
@@ -184,6 +190,7 @@ export async function logDocumentEvent(ownerId: string, action: string, document
 
 export async function listDocumentAuditEvents(ownerId: string, id?: string): Promise<any[]> {
   requireStorage();
+  await ensureSupabaseTables();
   if (pgPool) {
     const result = id
       ? await executePgQuery('SELECT action,metadata,created_at FROM public.legal_document_audit_events WHERE owner_id=$1 AND document_id=$2 ORDER BY created_at DESC LIMIT 100',[ownerId,id])
