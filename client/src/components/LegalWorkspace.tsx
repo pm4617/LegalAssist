@@ -4,6 +4,7 @@ import { CopilotTextarea } from '@copilotkit/react-textarea';
 import '@copilotkit/react-textarea/styles.css';
 import { useCopilotChatSuggestions } from '@copilotkit/react-ui';
 import { TipTapEditor } from './TipTapEditor';
+import { AIDraftingStudio } from './AIDraftingStudio';
 
 import {
   Scale,
@@ -102,6 +103,7 @@ export const LegalWorkspace: React.FC<LegalWorkspaceProps> = ({
   onToggleTheme,
 }) => {
   const [templates, setTemplates] = useState<LegalTemplate[]>([]);
+  const [isAIDraftingStudioOpen, setIsAIDraftingStudioOpen] = useState<boolean>(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('divorce-13b-mr');
   const [documentTitle, setDocumentTitle] = useState<string>('Section 13B Mutual Consent Divorce Petition');
   const [documentBody, setDocumentBody] = useState<string>('');
@@ -115,6 +117,23 @@ export const LegalWorkspace: React.FC<LegalWorkspaceProps> = ({
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
   const [transliteratingField, setTransliteratingField] = useState<string | null>(null);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
+
+  useEffect(() => {
+    const pendingDraft = sessionStorage.getItem('legalassist_pending_draft');
+    if (!pendingDraft) return;
+    try {
+      const parsed = JSON.parse(pendingDraft);
+      if (typeof parsed.content === 'string') {
+        setDocumentBody(parsed.content);
+        setDocumentTitle(typeof parsed.title === 'string' ? parsed.title : 'Legal Document');
+        setViewMode('preview');
+      }
+    } catch {
+      // Ignore malformed pending draft data.
+    } finally {
+      sessionStorage.removeItem('legalassist_pending_draft');
+    }
+  }, []);
 
   // Samrat Legal Layout & Narrative Prompt drafting states
   const [activeLeftTab, setActiveLeftTab] = useState<'prompt' | 'form'>('prompt');
@@ -824,10 +843,16 @@ Extraction Rules:
   });
 
   // Multi-Document Draft Manager State
+  const isPrivateDraftSession = Boolean(sessionStorage.getItem('legalassist_user_id'));
   const LOCAL_STORAGE_DRAFTS_KEY = 'juris_copilot_drafts_v1';
+  const privateDraftAuthHeaders = (): Record<string, string> => {
+    const token = sessionStorage.getItem('legalassist_access_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
   const [drafts, setDrafts] = useState<DocumentDraft[]>(() => {
     try {
-      const saved = localStorage.getItem('juris_copilot_drafts_v1');
+      if (sessionStorage.getItem('legalassist_user_id')) return [];
+      const saved = localStorage.getItem(LOCAL_STORAGE_DRAFTS_KEY);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error('Failed to load saved drafts:', e);
@@ -840,23 +865,27 @@ Extraction Rules:
   const isSwitchingRef = useRef<boolean>(false);
 
   const saveDraftToBackend = (draft: DocumentDraft) => {
+    if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch('/api/drafts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: new Headers({ 'Content-Type': 'application/json', ...privateDraftAuthHeaders() }),
       body: JSON.stringify(draft),
     }).catch((e) => console.error('Failed to save draft to backend:', e));
   };
 
   const deleteDraftFromBackend = (id: string) => {
+    if (!sessionStorage.getItem('legalassist_access_token')) return;
     fetch(`/api/drafts/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+      headers: new Headers({ ...privateDraftAuthHeaders() }),
     }).catch((e) => console.error('Failed to delete draft from backend:', e));
   };
 
   // Sync server & telegram drafts live
   useEffect(() => {
     const syncServerDrafts = () => {
-      fetch('/api/drafts')
+      if (!sessionStorage.getItem('legalassist_access_token')) return;
+      fetch('/api/drafts', { headers: new Headers({ ...privateDraftAuthHeaders() }) })
         .then((res) => res.json())
         .then((serverDrafts: DocumentDraft[]) => {
           if (Array.isArray(serverDrafts) && serverDrafts.length > 0) {
@@ -1040,14 +1069,38 @@ Extraction Rules:
     }
   }, [selectedTemplateId, templates]);
 
-  // Persist drafts array in localStorage
+  // Switch the browser-side draft cache when Supabase Auth user changes; never mix users' drafts.
   useEffect(() => {
+    const handleAuthChanged = () => {
+      isSwitchingRef.current = true;
+      setActiveDraftId('');
+      try {
+        const owner = sessionStorage.getItem('legalassist_user_id');
+        if (owner) {
+          // Private documents are server-backed only; do not cache case contents in localStorage.
+          setDrafts([]);
+        } else {
+          const saved = localStorage.getItem('juris_copilot_drafts_v1');
+          setDrafts(saved ? JSON.parse(saved) : []);
+        }
+      } catch {
+        setDrafts([]);
+      }
+      setTimeout(() => { isSwitchingRef.current = false; }, 100);
+    };
+    window.addEventListener('legalassist-auth-changed', handleAuthChanged);
+    return () => window.removeEventListener('legalassist-auth-changed', handleAuthChanged);
+  }, []);
+
+  // Persist drafts array in the current user's local cache.
+  useEffect(() => {
+    if (sessionStorage.getItem('legalassist_user_id')) return;
     try {
       localStorage.setItem(LOCAL_STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
     } catch (e) {
       console.error('Failed to save drafts:', e);
     }
-  }, [drafts]);
+  }, [drafts, isPrivateDraftSession]);
 
   // Auto-initialize prompt questionnaire when template changes (referencing active selected template)
   useEffect(() => {
@@ -1072,10 +1125,7 @@ Extraction Rules:
     try {
       const res = await fetch('/api/copilot/generate-from-prompt', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(apiKey ? { 'x-gemini-api-key': apiKey } : {})
-        },
+        headers: new Headers({ 'Content-Type': 'application/json', ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}) }),
         body: JSON.stringify({
           promptText,
           templateId: activeTemplate.id,
@@ -1292,7 +1342,7 @@ Extraction Rules:
       try {
         const res = await fetch('/api/documents/render', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
           body: JSON.stringify({ templateId: selectedTemplateId, facts }),
         });
         if (res.ok) {
@@ -1547,7 +1597,7 @@ Extraction Rules:
       const chosenLang = targetLang || (hasDevanagari ? 'en' : 'mr');
       const res = await fetch('/api/copilot/translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({
           documentBody: textToTranslate,
           targetLanguage: chosenLang,
@@ -1583,7 +1633,7 @@ Extraction Rules:
     try {
       const res = await fetch('/api/copilot/grammar', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({ documentBody, apiKey, templateTitle: activeTemplate?.title })
       });
       if (res.ok) {
@@ -1622,7 +1672,7 @@ Extraction Rules:
     try {
       const res = await fetch('/api/copilot/draft-clause', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({ prompt: promptText, apiKey, templateTitle: activeTemplate?.title })
       });
       if (res.ok) {
@@ -1704,7 +1754,7 @@ Always include: one to fill client details, one to audit compliance, one templat
       try {
         const res = await fetch('/api/copilot/ai-audit', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
           body: JSON.stringify({
             templateId: selectedTemplateId,
             templateTitle: activeTemplate?.title || documentTitle,
@@ -1770,7 +1820,7 @@ Always include: one to fill client details, one to audit compliance, one templat
       try {
         const res = await fetch('/api/copilot/extract', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
           body: JSON.stringify({ rawNotes, apiKey, templateId: selectedTemplateId }),
         });
         if (res.ok) {
@@ -1798,7 +1848,7 @@ Always include: one to fill client details, one to audit compliance, one templat
       // Force immediate re-render of document draft with newly extracted facts
       const renderRes = await fetch('/api/documents/render', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({ templateId: selectedTemplateId, facts: mergedFacts }),
       });
       if (renderRes.ok) {
@@ -1859,7 +1909,7 @@ Always include: one to fill client details, one to audit compliance, one templat
 
       const res = await fetch('/api/documents/export/docx', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ({ 'Content-Type': 'application/json' } as Record<string, string>),
         body: JSON.stringify({
           title: activeTemplate?.title || documentTitle,
           content: contentToExport,
@@ -2251,7 +2301,9 @@ Always include: one to fill client details, one to audit compliance, one templat
 
   return (
     <div className="flex flex-col h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-hidden font-sans transition-colors duration-200">
+      {isAIDraftingStudioOpen && <AIDraftingStudio apiKey={apiKey} onClose={() => setIsAIDraftingStudioOpen(false)} onApply={(content, title) => { setDocumentBody(content); setDocumentTitle(title); setViewMode("preview"); setIsAIDraftingStudioOpen(false); }} />}
       {/* Top Navbar */}
+      <div className="no-print absolute top-3 right-24 z-40"><button onClick={() => setIsAIDraftingStudioOpen(true)} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"><Sparkles className="w-4 h-4" /> AI Draft</button></div>
       <header className="no-print h-16 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 lg:px-6 flex items-center justify-between z-30 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-600/30">

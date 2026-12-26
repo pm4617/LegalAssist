@@ -38,6 +38,10 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedTemplate, setSelectedTemplate] = useState<LegalTemplate | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const authHeaders = (): Record<string, string> => {
+    const token = sessionStorage.getItem('legalassist_access_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
 
   // Editor Modal State
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -127,7 +131,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
         // Save imported template to backend API
         const res = await fetch('/api/templates', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: new Headers({ 'Content-Type': 'application/json', ...authHeaders() }),
           body: JSON.stringify(templateToSave),
         });
 
@@ -168,7 +172,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
     try {
       const res = await fetch(`/api/templates/${tmpl.id}/clone`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: new Headers({ 'Content-Type': 'application/json', ...authHeaders() }),
         body: JSON.stringify({ newId, newTitle }),
       });
       if (!res.ok) {
@@ -205,7 +209,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
 
       const res = await fetch(`/api/templates/${tmpl.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: new Headers({ 'Content-Type': 'application/json', ...authHeaders() }),
         body: JSON.stringify(updated),
       });
 
@@ -237,7 +241,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
     }
 
     try {
-      const res = await fetch(`/api/templates/${tmpl.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/templates/${tmpl.id}`, { method: 'DELETE', headers: new Headers({ ...authHeaders() }) });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Failed to delete template');
@@ -261,7 +265,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
 
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: new Headers({ 'Content-Type': 'application/json', ...authHeaders() }),
       body: JSON.stringify(templateToSave),
     });
 

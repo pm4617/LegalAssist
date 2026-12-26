@@ -11,8 +11,10 @@ import { templateService } from './services/template.service.js';
 import { copilotService, formatGeminiErrorMessage } from './services/copilot.service.js';
 import { exportService } from './services/export.service.js';
 import { telegramBotService } from './services/telegram.service.js';
-import { draftStore } from './services/draft-store.service.js';
 import { ClientFacts } from './types/index.js';
+import aiDraftingRouter from './routes/ai-drafting.routes.js';
+import { requireSupabaseUser } from './middleware/require-supabase-user.js';
+import { deleteUserCaseDraft, listUserCaseDrafts, logDocumentEvent, saveUserCaseDraft } from './services/ai-draft-store.service.js';
 
 dotenv.config();
 
@@ -26,6 +28,9 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '10mb' }));
+
+// Dedicated AI legal drafting endpoints (create, intake questions, refine, translate, review).
+app.use('/api/ai/draft', aiDraftingRouter);
 
 // Health Check
 app.get('/api/health', (req, res) => {
@@ -81,7 +86,7 @@ app.get('/api/templates/:id/pdf', async (req, res) => {
 });
 
 // Create a new custom template
-app.post('/api/templates', async (req, res) => {
+app.post('/api/templates', requireSupabaseUser, async (req, res) => {
   try {
     const template = req.body as any;
     if (!template.id || !template.title || !template.templateText) {
@@ -108,7 +113,7 @@ app.post('/api/templates', async (req, res) => {
 });
 
 // Update (replace) a custom template
-app.put('/api/templates/:id', async (req, res) => {
+app.put('/api/templates/:id', requireSupabaseUser, async (req, res) => {
   try {
     const existing = await templateService.getTemplateAsync(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Template not found' });
@@ -123,7 +128,7 @@ app.put('/api/templates/:id', async (req, res) => {
 });
 
 // Delete a custom template
-app.delete('/api/templates/:id', async (req, res) => {
+app.delete('/api/templates/:id', requireSupabaseUser, async (req, res) => {
   try {
     await templateService.deleteTemplateAsync(req.params.id);
     res.json({ success: true });
@@ -134,7 +139,7 @@ app.delete('/api/templates/:id', async (req, res) => {
 });
 
 // Clone a template (built-in or custom) into a new custom template
-app.post('/api/templates/:id/clone', async (req, res) => {
+app.post('/api/templates/:id/clone', requireSupabaseUser, async (req, res) => {
   try {
     const { newId, newTitle } = req.body;
     if (!newId || !newTitle) return res.status(400).json({ error: 'newId and newTitle are required' });
@@ -202,48 +207,49 @@ app.post('/api/documents/export/docx', async (req, res) => {
   }
 });
 
-// Document Drafts API Routes
-app.get('/api/drafts', async (req, res) => {
+// Owner-scoped document drafts. Supabase Auth identity is verified from the bearer token.
+app.get('/api/drafts', requireSupabaseUser, async (req, res) => {
   try {
-    const drafts = await draftStore.getAllDraftsAsync();
+    const drafts = await listUserCaseDrafts(req.authUser!.id);
     res.json(drafts);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(503).json({ error: err.message || 'Private draft storage is unavailable.' });
   }
 });
 
-app.post('/api/drafts', async (req, res) => {
+app.post('/api/drafts', requireSupabaseUser, async (req, res) => {
   try {
     const draft = req.body;
-    if (!draft.id || !draft.templateId) {
-      return res.status(400).json({ error: 'id and templateId are required' });
+    if (!draft.id || !draft.templateId || !draft.documentBody) {
+      return res.status(400).json({ error: 'id, templateId, and documentBody are required' });
     }
-    const saved = await draftStore.saveDraftAsync(draft);
+    const saved = await saveUserCaseDraft(req.authUser!.id, draft);
+    await logDocumentEvent(req.authUser!.id, 'workspace_draft_saved', undefined, { templateId: String(draft.templateId), draftId: String(draft.id) }).catch(() => {});
     res.status(201).json(saved);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(503).json({ error: err.message || 'Private draft save failed.' });
   }
 });
 
-app.delete('/api/drafts/:id', async (req, res) => {
+app.delete('/api/drafts/:id', requireSupabaseUser, async (req, res) => {
   try {
-    await draftStore.deleteDraftAsync(req.params.id);
-    res.json({ success: true });
+    const deleted = await deleteUserCaseDraft(req.authUser!.id, req.params.id);
+    res.json({ success: deleted });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(503).json({ error: err.message || 'Private draft delete failed.' });
   }
 });
 
 // Telegram Bot API Routes
-app.get('/api/telegram/status', (req, res) => {
+app.get('/api/telegram/status', requireSupabaseUser, (req, res) => {
   res.json({
-    token: telegramBotService.getBotToken(),
+    configured: Boolean(telegramBotService.getBotToken()),
     active: telegramBotService.isBotActive(),
     username: telegramBotService.getBotUsername(),
   });
 });
 
-app.post('/api/telegram/config', async (req, res) => {
+app.post('/api/telegram/config', requireSupabaseUser, async (req, res) => {
   const { token } = req.body;
   telegramBotService.setBotToken(token || '');
 
@@ -257,14 +263,14 @@ app.post('/api/telegram/config', async (req, res) => {
   }
 
   res.json({
-    token: telegramBotService.getBotToken(),
+    configured: Boolean(telegramBotService.getBotToken()),
     active: telegramBotService.isBotActive(),
     username: telegramBotService.getBotUsername(),
     webhook: webhookResult,
   });
 });
 
-app.post('/api/telegram/test', async (req, res) => {
+app.post('/api/telegram/test', requireSupabaseUser, async (req, res) => {
   const host = (req.headers['x-forwarded-host'] || req.headers.host || '') as string;
   const proto = (req.headers['x-forwarded-proto'] || 'https') as string;
   let webhookResult: any = null;
@@ -280,6 +286,10 @@ app.post('/api/telegram/test', async (req, res) => {
 
 // Telegram Webhook Handler Endpoint (For Vercel / Serverless deployments)
 app.all('/api/telegram/webhook', async (req, res) => {
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (!webhookSecret || req.header('x-telegram-bot-api-secret-token') !== webhookSecret) {
+    return res.status(401).json({ error: 'Unauthorized Telegram webhook request.' });
+  }
   try {
     const update = req.body;
     if (update && typeof update === 'object') {

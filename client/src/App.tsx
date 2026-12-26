@@ -5,6 +5,7 @@ import { CopilotSidebar } from '@copilotkit/react-ui';
 import '@copilotkit/react-ui/styles.css';
 import { Pin } from 'lucide-react';
 import { LegalWorkspace } from './components/LegalWorkspace';
+import { AIDraftingStudio } from './components/AIDraftingStudio';
 
 export default function App() {
   const [apiKey, setApiKey] = useState<string>(() => {
@@ -182,6 +183,22 @@ export default function App() {
       return next;
     });
   };
+
+  const isAIStudioRoute = window.location.pathname.replace(/\/+$/, '') === '/ailegalstudio';
+
+  if (isAIStudioRoute) {
+    return (
+      <AIDraftingStudio
+        apiKey={apiKey}
+        fullScreen
+        onClose={() => window.location.assign('/')}
+        onApply={(content, title) => {
+          sessionStorage.setItem('legalassist_pending_draft', JSON.stringify({ content, title }));
+          window.location.assign('/');
+        }}
+      />
+    );
+  }
 
   // Pin AI icon-only button rendered as a portal directly inside .copilotKitHeader
   const pinButton = (

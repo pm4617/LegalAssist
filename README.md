@@ -210,6 +210,14 @@ Then open:
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:4000
 
+## AI Drafting Studio (development branch)
+
+The AI Drafting Studio supports blank and template-based drafting in English, Marathi and bilingual mode, followed by refinement, translation, review, private saving, version history and DOCX/PDF export. In template mode, "Generate & download DOCX" creates the document from the supplied facts and selected template format, then downloads the DOCX without requiring a separate save step.
+
+Before enabling private document storage, apply `server/data/ai_drafting_phase2_7.sql` after the existing `server/data/supabase_schema.sql`. Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and a server-only `SUPABASE_SERVICE_ROLE_KEY` (or server-side Postgres credentials). Configure `GEMINI_API_KEY` on the server for the preferred Gemini credential.
+
+The implementation and staging checklist is documented in [docs/AI_DRAFTING_PHASES_2_7.md](docs/AI_DRAFTING_PHASES_2_7.md). Do not deploy this feature to production until the migration, authentication, owner isolation, versioning, audit trail and English/Marathi exports have been tested in staging.
+
 ## Useful API Endpoints
 
 The server exposes a number of endpoints for templates, rendering, drafts, and AI features:
@@ -220,6 +228,7 @@ The server exposes a number of endpoints for templates, rendering, drafts, and A
 - `POST /api/documents/render` — fill template placeholders with facts
 - `POST /api/documents/audit` — compliance audit check
 - `POST /api/documents/export/docx` — generate a DOCX file
+- `POST /api/ai/draft/export-direct/docx` — generate and download a template-preserving DOCX directly
 - `GET /api/drafts` / `POST /api/drafts` — save and list drafts
 - `POST /api/copilot/extract` — extract legal facts from raw notes
 - `POST /api/copilot/generate-from-prompt` — generate draft text from prompt

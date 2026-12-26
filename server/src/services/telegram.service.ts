@@ -106,7 +106,13 @@ export class TelegramBotService {
     if (!this.botToken) return { success: false, description: 'No Telegram Bot token configured' };
     try {
       this.stopPolling();
-      const url = `https://api.telegram.org/bot${this.botToken}/setWebhook?url=${encodeURIComponent(webhookUrl)}`;
+      const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+      if (process.env.VERCEL && !secret) {
+        return { success: false, description: 'Set TELEGRAM_WEBHOOK_SECRET before enabling the Telegram webhook on Vercel.' };
+      }
+      const params = new URLSearchParams({ url: webhookUrl });
+      if (secret) params.set('secret_token', secret);
+      const url = `https://api.telegram.org/bot${this.botToken}/setWebhook?${params.toString()}`;
       const res = await fetch(url);
       const data: any = await res.json();
       if (data.ok) {
