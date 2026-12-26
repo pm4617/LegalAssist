@@ -5,6 +5,7 @@ import mammoth from 'mammoth';
 import pdfParse from 'pdf-parse';
 import { requireSupabaseUser } from '../middleware/require-supabase-user.js';
 import { exportService } from '../services/export.service.js';
+import { familyTreeService } from '../services/family-tree.service.js';
 import { deletePrivateDocument, getPrivateDocument, listDocumentAuditEvents, listDocumentVersions, listPrivateDocuments, logDocumentEvent, savePrivateDocument } from '../services/ai-draft-store.service.js';
 
 const router = Router();
@@ -217,6 +218,11 @@ function normalizeTemplateText(value: string): string {
     .replace(/\n{4,}/g, '\n\n\n')
     .trim()
     .slice(0, MAX_DOCUMENT_CHARS);
+}
+
+function hasFamilyTreeFacts(prompt: string, templateText: string): boolean {
+  const combined = `${prompt}\n${templateText}`;
+  return /वंशावृक्ष|वंशावळ|family.?tree|मयत|वारसदार|वारस\b/i.test(combined);
 }
 
 function languageName(language: DraftLanguage): string {
@@ -629,6 +635,13 @@ to five short questions before drafting. Otherwise draft with placeholders.
 - Prayers are supported by the pleaded facts and grounds.
 - Both language versions match.
 
+MISTAKES TO AVOID
+1. Avoid double numbering, for example:
+   "1. 1) सुभाष जगन्नाथ चौधरी वय ४६ वर्ष रा. मु. पो. अडावद, ता. चोपडा . . . . . . . अर्जदार"
+   or "1. १) जयश्री ॲलन सूर्यवंशी"
+   Never combine a renderer-generated number with an already typed clause number.
+2. If courtCity is not provided, use "चोपडा" as courtCity.
+
 OUTPUT, in this order
 A. Draft document(s), clean and ready to edit
 B. Missing information
@@ -678,7 +691,14 @@ Do not add Markdown fences or explanatory text outside the JSON.
 
   try {
     const generated = await generateContentWithUsage(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT);
-    const content = parseDirectDocxResponse(generated.content);
+    let content = parseDirectDocxResponse(generated.content);
+    if (hasFamilyTreeFacts(prompt, templateText) && !/court-family-tree-container|family-tree-table/i.test(content)) {
+      const geminiKey = process.env.GEMINI_API_KEY || req.header('x-gemini-api-key');
+      const familyTree = await familyTreeService.generateWithAi(prompt, geminiKey);
+      if (familyTree.html) {
+        content = `${content}\n<hr data-page-break="true">\n${familyTree.html}`;
+      }
+    }
     if (req.body?.previewOnly === true) {
       return res.json({ content, usage: generated.usage });
     }
