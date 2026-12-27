@@ -235,12 +235,18 @@ export class TelegramBotService {
           chatId,
           `🏛️ <b>LegalAssist Telegram Bot Help</b>\n\n` +
           `• /start, /new किंवा /templates - सर्व मसुदे पहा व निवडा (Select template & choose format)\n` +
+          `• /studio किंवा /ailegalstudio - पूर्ण AI Legal Drafting Studio Web App उघडा\n` +
           `• ⭐ चिन्हांकित मसुदे - तुमचे स्वतःचे Custom Templates\n` +
           `• /skip - Skip optional question in questionnaire\n` +
           `• /cancel - Cancel current session\n` +
           `• /help - View commands help\n\n` +
           `💡 <i>तुम्ही केसची माहिती थेट कथन (Narration) स्वरूपात पाठवून त्वरित .docx आणि .pdf मिळवू शकता!</i>`
         );
+        return;
+      }
+
+      if (/^\/(?:studio|ailegalstudio)$/i.test(trimmed)) {
+        await this.handleStudio(chatId);
         return;
       }
 
@@ -352,6 +358,24 @@ export class TelegramBotService {
   }
 
   private static readonly PAGE_SIZE = 8;
+
+  private async handleStudio(chatId: number) {
+    const baseUrl = (process.env.LEGALASSIST_WEB_URL || 'https://legal-assist-rose.vercel.app').trim().replace(/\/+$/, '');
+    const studioUrl = `${baseUrl}/ailegalstudio`;
+
+    await this.sendMessageWithKeyboard(
+      chatId,
+      `🏛️ <b>AI Legal Drafting Studio</b>\n\n` +
+      `पूर्ण स्क्रीन Studio मध्ये template attach करा, case facts पाठवा आणि DOCX/PDF download करा.\n\n` +
+      `खालील बटणावर टॅप करा.`,
+      {
+        inline_keyboard: [[{
+          text: 'Open AI Legal Drafting Studio',
+          web_app: { url: studioUrl },
+        }]],
+      }
+    );
+  }
 
   /** Builds a paginated inline keyboard for the template list */
   private buildTemplatePageKeyboard(templates: any[], page: number): any[][] {
