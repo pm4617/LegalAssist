@@ -241,6 +241,20 @@ app.delete('/api/drafts/:id', requireSupabaseUser, async (req, res) => {
 });
 
 // Telegram Bot API Routes
+app.post('/api/telegram/setup', async (req, res) => {
+  const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  const suppliedSecret = req.header('x-telegram-webhook-secret')?.trim();
+  if (!expectedSecret || !suppliedSecret || suppliedSecret !== expectedSecret) {
+    return res.status(401).json({ error: 'Unauthorized Telegram setup request.' });
+  }
+
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || 'legal-assist-rose.vercel.app') as string;
+  const proto = (req.headers['x-forwarded-proto'] || 'https') as string;
+  const webhookUrl = `${proto}://${host}/api/telegram/webhook`;
+  const result = await telegramBotService.setWebhook(webhookUrl);
+  return res.json({ webhookUrl, ...result });
+});
+
 app.get('/api/telegram/status', requireSupabaseUser, (req, res) => {
   res.json({
     configured: Boolean(telegramBotService.getBotToken()),
