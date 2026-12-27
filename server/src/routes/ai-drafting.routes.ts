@@ -199,11 +199,15 @@ router.post('/template-file', aiRateLimit, async (req: Request, res: Response) =
 
 type DraftLanguage = 'en' | 'mr' | 'bilingual';
 
-function getClient(req: Request): GoogleGenAI | null {
+function getClientForKey(key?: string): GoogleGenAI | null {
   // Prefer server-managed credentials. The header is retained for deployments
   // that currently use a user-provided Gemini key; never persist it.
-  const key = process.env.GEMINI_API_KEY || req.header('x-gemini-api-key');
-  return key && key.trim().length > 5 ? new GoogleGenAI({ apiKey: key.trim() }) : null;
+  const resolvedKey = key?.trim() || process.env.GEMINI_API_KEY?.trim();
+  return resolvedKey && resolvedKey.length > 5 ? new GoogleGenAI({ apiKey: resolvedKey }) : null;
+}
+
+function getClient(req: Request): GoogleGenAI | null {
+  return getClientForKey(process.env.GEMINI_API_KEY || req.header('x-gemini-api-key'));
 }
 
 function textField(value: unknown, max = 12000): string {
@@ -262,6 +266,67 @@ async function generateContentWithUsage(req: Request, instruction: string, syste
   const inputTokens = Number(usageMetadata?.promptTokenCount || 0);
   const outputTokens = Number(usageMetadata?.candidatesTokenCount || 0);
   const totalTokens = Number(usageMetadata?.totalTokenCount || inputTokens + outputTokens);
+  return { content, usage: { inputTokens, outputTokens, totalTokens } };
+}
+
+export async function generateDirectDraftForTelegram(input: {
+  prompt: string;
+  templateText: string;
+  documentType?: string;
+  language?: DraftLanguage;
+  jurisdiction?: string;
+  apiKey?: string;
+}): Promise<{ content: string; usage: { inputTokens: number; outputTokens: number; totalTokens: number } }> {
+  const client = getClientForKey(input.apiKey);
+  if (!client) {
+    const error: any = new Error('Gemini is not configured. Set GEMINI_API_KEY on the server.');
+    error.status = 503;
+    error.code = 'AI_NOT_CONFIGURED';
+    throw error;
+  }
+
+  const language = input.language || 'bilingual';
+  const promptLanguage = language === 'mr' ? 'marathi' : language === 'bilingual' ? 'both' : 'english';
+  const currentDate = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+  const instruction = `INPUTS
+<document_type>${input.documentType || 'Legal Document'}</document_type>
+<forum>${input.jurisdiction || 'Maharashtra, India'}</forum>
+<language>${promptLanguage}</language>
+<template>${input.templateText || ''}</template>
+<facts>${input.prompt}</facts>
+<today>${currentDate}</today>
+<legal_sources></legal_sources>
+
+Use the supplied template as the exact structure and visual format. Use facts only from <facts>.
+Never carry sample data from <template> into the draft. Use [REQUIRED: description] for missing facts.
+Return only the machine-readable JSON described by the system instruction.`;
+
+  const result = await client.models.generateContent({
+    model: MODEL,
+    contents: instruction,
+    config: { temperature: 0.2, systemInstruction: DIRECT_DOCX_SYSTEM_PROMPT },
+  });
+  const generated = (result.text || '').trim();
+  if (!generated) {
+    const error: any = new Error('The AI provider returned an empty response.');
+    error.status = 502;
+    throw error;
+  }
+
+  const usageMetadata = result.usageMetadata;
+  const inputTokens = Number(usageMetadata?.promptTokenCount || 0);
+  const outputTokens = Number(usageMetadata?.candidatesTokenCount || 0);
+  const totalTokens = Number(usageMetadata?.totalTokenCount || inputTokens + outputTokens);
+  let content = parseDirectDocxResponse(generated);
+  content = stripFamilyTreeArtifacts(content);
+
+  if (hasFamilyTreePlaceholder(input.templateText) && !/court-family-tree-container|family-tree-table/i.test(content)) {
+    const familyTree = await familyTreeService.generateWithAi(input.prompt, input.apiKey);
+    if (familyTree.html) {
+      content = `${content.replace(/\[FAMILY_TREE\]/gi, '').trim()}\n<hr data-page-break="true">\n${familyTree.html}`;
+    }
+  }
+
   return { content, usage: { inputTokens, outputTokens, totalTokens } };
 }
 

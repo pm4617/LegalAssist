@@ -5,13 +5,21 @@ import { templateService } from './template.service.js';
 import { exportService } from './export.service.js';
 import { draftStore } from './draft-store.service.js';
 import { copilotService } from './copilot.service.js';
+import { generateDirectDraftForTelegram } from '../routes/ai-drafting.routes.js';
+import mammoth from 'mammoth';
+import pdfParse from 'pdf-parse';
 import { getMarathiTodayDate } from '../utils/date.utils.js';
 import { ClientFacts, LegalTemplate, FieldDefinition } from '../types/index.js';
 
 interface TelegramSession {
   chatId: number;
-  state: 'IDLE' | 'SELECTING_TEMPLATE' | 'SELECTING_MODE' | 'IN_WIZARD' | 'AWAITING_NARRATION' | 'GENERATING';
+  state: 'IDLE' | 'SELECTING_TEMPLATE' | 'SELECTING_MODE' | 'IN_WIZARD' | 'AWAITING_NARRATION' | 'GENERATING'
+    | 'AILEGAL_AWAITING_TEMPLATE' | 'AILEGAL_AWAITING_FACTS' | 'AILEGAL_AWAITING_FORMAT';
   templateId?: string;
+  templateText?: string;
+  templateFileName?: string;
+  studioFacts?: string;
+  studioFormat?: 'docx' | 'pdf' | 'both';
   currentFieldIndex: number;
   facts: ClientFacts;
   updatedAt: number;
@@ -219,6 +227,12 @@ export class TelegramBotService {
       const message = update.message;
       const chatId = message.chat?.id;
       const text = (message.text || '').trim();
+      const session = this.sessions.get(chatId);
+
+      if (message.document && session?.state === 'AILEGAL_AWAITING_TEMPLATE') {
+        await this.processStudioTemplateDocument(chatId, session, message.document);
+        return;
+      }
 
       const trimmed = text.trim();
       const lower = trimmed.toLowerCase();
@@ -235,7 +249,7 @@ export class TelegramBotService {
           chatId,
           `🏛️ <b>LegalAssist Telegram Bot Help</b>\n\n` +
           `• /start, /new किंवा /templates - सर्व मसुदे पहा व निवडा (Select template & choose format)\n` +
-          `• /studio किंवा /ailegalstudio - पूर्ण AI Legal Drafting Studio Web App उघडा\n` +
+          `• /studio किंवा /ailegalstudio - template attach करा, case facts पाठवा आणि DOCX/PDF मिळवा\n` +
           `• ⭐ चिन्हांकित मसुदे - तुमचे स्वतःचे Custom Templates\n` +
           `• /skip - Skip optional question in questionnaire\n` +
           `• /cancel - Cancel current session\n` +
@@ -249,8 +263,6 @@ export class TelegramBotService {
         await this.handleStudio(chatId);
         return;
       }
-
-      const session = this.sessions.get(chatId);
 
       // Start/Greeting check: only trigger if explicitly typed or when not actively in narration
       const isStartCmd = /^\/(?:start|new|restart|templates?|list)$/i.test(trimmed);
@@ -277,6 +289,21 @@ export class TelegramBotService {
 
       if (session.state === 'AWAITING_NARRATION') {
         await this.processNarrationInput(chatId, session, text);
+        return;
+      }
+
+      if (session.state === 'AILEGAL_AWAITING_FACTS') {
+        await this.processStudioFacts(chatId, session, text);
+        return;
+      }
+
+      if (session.state === 'AILEGAL_AWAITING_FORMAT') {
+        const format = lower === 'docx' ? 'docx' : lower === 'pdf' ? 'pdf' : lower === 'both' ? 'both' : '';
+        if (format) {
+          await this.processStudioFormat(chatId, session, format);
+        } else {
+          await this.sendStudioFormatKeyboard(chatId);
+        }
         return;
       }
 
@@ -317,6 +344,12 @@ export class TelegramBotService {
         const session = this.sessions.get(chatId);
         const templateId = data.startsWith('mode_narration_') ? data.replace('mode_narration_', '') : (session?.templateId || '');
         await this.startNarrationMode(chatId, templateId);
+      } else if (data.startsWith('studio_format_')) {
+        const session = this.sessions.get(chatId);
+        const format = data.replace('studio_format_', '') as 'docx' | 'pdf' | 'both';
+        if (session?.state === 'AILEGAL_AWAITING_FORMAT') {
+          await this.processStudioFormat(chatId, session, format);
+        }
       } else if (data.startsWith('ans_')) {
         let value = data.replace('ans_', '');
         const session = this.sessions.get(chatId);
@@ -360,21 +393,128 @@ export class TelegramBotService {
   private static readonly PAGE_SIZE = 8;
 
   private async handleStudio(chatId: number) {
-    const baseUrl = (process.env.LEGALASSIST_WEB_URL || 'https://legal-assist-rose.vercel.app').trim().replace(/\/+$/, '');
-    const studioUrl = `${baseUrl}/ailegalstudio`;
-
-    await this.sendMessageWithKeyboard(
+    this.sessions.set(chatId, {
+      chatId,
+      state: 'AILEGAL_AWAITING_TEMPLATE',
+      currentFieldIndex: 0,
+      facts: {},
+      updatedAt: Date.now(),
+    });
+    await this.sendMessage(
       chatId,
       `🏛️ <b>AI Legal Drafting Studio</b>\n\n` +
-      `पूर्ण स्क्रीन Studio मध्ये template attach करा, case facts पाठवा आणि DOCX/PDF download करा.\n\n` +
-      `खालील बटणावर टॅप करा.`,
+      `१) कृपया template <b>.docx</b> किंवा <b>.pdf</b> file attach करा.\n` +
+      `२) त्यानंतर case facts / केसचे तपशील पाठवा.\n` +
+      `३) DOCX, PDF किंवा दोन्ही निवडा.\n\n` +
+      `<i>रद्द करण्यासाठी /cancel दाबा.</i>`
+    );
+  }
+
+  private async processStudioTemplateDocument(chatId: number, session: TelegramSession, document: any) {
+    const fileName = String(document.file_name || 'template.docx');
+    const extension = fileName.toLowerCase().split('.').pop() || '';
+    if (!['docx', 'pdf'].includes(extension)) {
+      await this.sendMessage(chatId, '⚠️ फक्त .docx किंवा .pdf template file attach करा.');
+      return;
+    }
+    if (Number(document.file_size || 0) > 3 * 1024 * 1024) {
+      await this.sendMessage(chatId, '⚠️ Template file 3 MB पेक्षा लहान असावी.');
+      return;
+    }
+
+    try {
+      await this.sendMessage(chatId, '⏳ Template file वाचत आहे...');
+      const fileResponse = await fetch(`https://api.telegram.org/bot${this.botToken}/getFile?file_id=${encodeURIComponent(document.file_id)}`);
+      const fileData: any = await fileResponse.json();
+      if (!fileData.ok || !fileData.result?.file_path) throw new Error(fileData.description || 'Telegram file lookup failed.');
+
+      const downloadResponse = await fetch(`https://api.telegram.org/file/bot${this.botToken}/${fileData.result.file_path}`);
+      if (!downloadResponse.ok) throw new Error(`Template download failed (${downloadResponse.status}).`);
+      const buffer = Buffer.from(await downloadResponse.arrayBuffer());
+
+      let templateText = '';
+      if (extension === 'docx') {
+        templateText = (await mammoth.convertToHtml({ buffer })).value;
+      } else {
+        templateText = (await pdfParse(buffer)).text;
+      }
+      templateText = templateText.replace(/\r\n?/g, '\n').replace(/\n{4,}/g, '\n\n\n').trim();
+      if (!templateText) throw new Error('No readable template text found.');
+
+      session.templateText = templateText;
+      session.templateFileName = fileName;
+      session.state = 'AILEGAL_AWAITING_FACTS';
+      session.updatedAt = Date.now();
+      this.sessions.set(chatId, session);
+      await this.sendMessage(chatId, `✅ Template प्राप्त झाला: <b>${escapeHtml(fileName)}</b>\n\n२) आता case facts / केसचे पूर्ण तपशील एका मेसेजमध्ये पाठवा.`);
+    } catch (err: any) {
+      await this.sendMessage(chatId, `❌ Template वाचता आला नाही: ${escapeHtml(err.message || 'Unknown error')}`);
+    }
+  }
+
+  private async processStudioFacts(chatId: number, session: TelegramSession, facts: string) {
+    if (!facts || facts.trim().length < 10) {
+      await this.sendMessage(chatId, '⚠️ कृपया case facts कमीत कमी 10 अक्षरांमध्ये पाठवा.');
+      return;
+    }
+    session.studioFacts = facts.trim();
+    session.state = 'AILEGAL_AWAITING_FORMAT';
+    session.updatedAt = Date.now();
+    this.sessions.set(chatId, session);
+    await this.sendStudioFormatKeyboard(chatId);
+  }
+
+  private async sendStudioFormatKeyboard(chatId: number) {
+    await this.sendMessageWithKeyboard(
+      chatId,
+      '३) आता export format निवडा:',
       {
-        inline_keyboard: [[{
-          text: 'Open AI Legal Drafting Studio',
-          web_app: { url: studioUrl },
-        }]],
+        inline_keyboard: [
+          [{ text: 'DOCX', callback_data: 'studio_format_docx' }],
+          [{ text: 'PDF', callback_data: 'studio_format_pdf' }],
+          [{ text: 'DOCX + PDF', callback_data: 'studio_format_both' }],
+        ],
       }
     );
+  }
+
+  private async processStudioFormat(chatId: number, session: TelegramSession, format: 'docx' | 'pdf' | 'both') {
+    if (!session.templateText || !session.studioFacts) {
+      await this.sendMessage(chatId, '⚠️ Template किंवा case facts missing आहेत. /ailegalstudio पुन्हा सुरू करा.');
+      return;
+    }
+    session.state = 'GENERATING';
+    session.studioFormat = format;
+    session.updatedAt = Date.now();
+    this.sessions.set(chatId, session);
+    await this.sendMessage(chatId, '⚙️ AI draft तयार करत आहे... कृपया थोडा वेळ थांबा.');
+
+    try {
+      const generated = await generateDirectDraftForTelegram({
+        prompt: session.studioFacts,
+        templateText: session.templateText,
+        documentType: 'Legal Document',
+        language: 'bilingual',
+        jurisdiction: 'Maharashtra, India',
+        apiKey: process.env.GEMINI_API_KEY,
+      });
+      const title = 'Legal Document';
+      const baseName = `AI_Legal_Draft_${Date.now().toString().slice(-6)}`;
+
+      if (format === 'docx' || format === 'both') {
+        const buffer = await exportService.generateDocx({ title, content: generated.content, isDevanagari: true, paperSize: 'legal' });
+        await this.sendDocument(chatId, buffer, `${baseName}.docx`, '📄 <b>DOCX document</b>', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      }
+      if (format === 'pdf' || format === 'both') {
+        const buffer = await exportService.generatePdf({ title, content: generated.content, paperSize: 'legal', engine: 'node' });
+        await this.sendDocument(chatId, buffer, `${baseName}.pdf`, '📕 <b>PDF document</b>', 'application/pdf');
+      }
+      await this.sendMessage(chatId, '✅ Document तयार झाला आणि Telegram वर पाठवला.');
+      this.sessions.delete(chatId);
+    } catch (err: any) {
+      await this.sendMessage(chatId, `❌ Document तयार करताना त्रुटी: ${escapeHtml(err.message || 'Unknown error')}`);
+      this.sessions.delete(chatId);
+    }
   }
 
   /** Builds a paginated inline keyboard for the template list */
