@@ -29,3 +29,5 @@ yarn-debug.log*
 .DS_Store
 Thumbs.db
 *scratch*.json
+.vercel
+.env*
