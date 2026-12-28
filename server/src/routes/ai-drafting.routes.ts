@@ -194,6 +194,45 @@ router.post('/template-file', aiRateLimit, async (req: Request, res: Response) =
       error: error?.message || 'Unable to read the selected template file.',
       code: 'TEMPLATE_FILE_PARSE_FAILED',
     });
+
+    router.post('/facts-file', aiRateLimit, async (req: Request, res: Response) => {
+      const fileName = textField(req.body?.fileName, 255);
+      const base64 = textField(req.body?.base64, 5 * 1024 * 1024);
+      const extension = fileName.toLowerCase().split('.').pop() || '';
+
+      if (!base64) return res.status(400).json({ error: 'Choose a DOCX, PDF or TXT facts file.' });
+      if (!['docx', 'pdf', 'txt'].includes(extension)) {
+        return res.status(400).json({ error: 'Only .docx, .pdf and .txt facts files are supported.' });
+      }
+
+      try {
+        const buffer = Buffer.from(base64, 'base64');
+        if (buffer.length === 0) return res.status(400).json({ error: 'The selected facts file is empty.' });
+        if (buffer.length > MAX_TEMPLATE_FILE_BYTES) {
+          return res.status(413).json({ error: 'Facts file exceeds the 3 MB upload limit.' });
+        }
+
+        let factsText = '';
+        if (extension === 'docx') {
+          const converted = await mammoth.extractRawText({ buffer });
+          factsText = converted.value;
+        } else if (extension === 'pdf') {
+          const parsed = await pdfParse(buffer);
+          factsText = parsed.text;
+        } else {
+          factsText = buffer.toString('utf8');
+        }
+
+        factsText = normalizeTemplateText(factsText);
+        if (!factsText) return res.status(422).json({ error: 'No readable facts were found in the selected file.' });
+        return res.json({ fileName, factsText });
+      } catch (error: any) {
+        return res.status(422).json({
+          error: error?.message || 'Unable to read the selected facts file.',
+          code: 'FACTS_FILE_PARSE_FAILED',
+        });
+      }
+    });
   }
 });
 

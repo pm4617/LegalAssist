@@ -42,7 +42,7 @@ test('family tree HTML does not leak raw div/table tags into exported DOCX', asy
       { encoding: 'utf8' }
     );
 
-    assert.doesNotMatch(xml, /court-family-tree-container|family-tree-table|<div class=|<table class=/i);
+    assert.doesNotMatch(xml, /court-family-tree-container|family-tree-table|<div class=|<section class=|<table class=/i);
     assert.match(xml, /अर्जदार यांचा वंशावृक्ष|मुलगा|मुलगी/i);
   } finally {
     try { unlinkSync(tmpPath); } catch {}

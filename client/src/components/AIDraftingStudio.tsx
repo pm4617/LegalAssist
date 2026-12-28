@@ -19,6 +19,8 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
   const [templateId, setTemplateId] = useState('');
   const [templateFileName, setTemplateFileName] = useState('');
   const [templateFileBusy, setTemplateFileBusy] = useState(false);
+  const [factsFileName, setFactsFileName] = useState('');
+  const [factsFileBusy, setFactsFileBusy] = useState(false);
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
   const [draft, setDraft] = useState('');
   const [reviewNotes, setReviewNotes] = useState('');
@@ -132,6 +134,52 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
         reader.onload = () => {
           const result = String(reader.result || '');
           resolve(result.includes(',') ? result.split(',')[1] : '');
+        };
+
+        const attachFactsFile = async (file: File) => {
+          const extension = file.name.split('.').pop()?.toLowerCase();
+          if (!extension || !['docx', 'pdf', 'txt'].includes(extension)) {
+            setError('Only .docx, .pdf and .txt facts files are supported.');
+            return;
+          }
+          if (file.size > 3 * 1024 * 1024) {
+            setError('Facts file exceeds the 3 MB upload limit.');
+            return;
+          }
+
+          setFactsFileBusy(true);
+          setError('');
+          try {
+            const base64 = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const result = String(reader.result || '');
+                resolve(result.includes(',') ? result.split(',')[1] : '');
+              };
+              reader.onerror = () => reject(reader.error || new Error('Unable to read the facts file.'));
+              reader.readAsDataURL(file);
+            });
+            const response = await fetch('/api/ai/draft/facts-file', {
+              method: 'POST',
+              headers: new Headers({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ fileName: file.name, base64 }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || 'Unable to read the facts file.');
+            const extractedFacts = String(data.factsText || '').trim();
+            if (!extractedFacts) throw new Error('No readable facts were found in the selected file.');
+            setPrompt((current) => {
+              const currentFacts = current.trim();
+              return currentFacts
+                ? `${currentFacts}\n\n[Attached facts file: ${file.name}]\n${extractedFacts}`
+                : `[Attached facts file: ${file.name}]\n${extractedFacts}`;
+            });
+            setFactsFileName(file.name);
+          } catch (err: any) {
+            setError(err?.message || 'Unable to attach the facts file.');
+          } finally {
+            setFactsFileBusy(false);
+          }
         };
         reader.onerror = () => reject(reader.error || new Error('Unable to read the template file.'));
         reader.readAsDataURL(file);
@@ -269,6 +317,24 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
               <label className="block text-sm font-semibold">Template text (editable)
                 <textarea className={inputClass + ' mt-1 min-h-24'} value={templateText} onChange={e => setTemplateText(e.target.value)} placeholder="Select a template or paste a prescribed format..." />
               </label>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold">Attach facts file (.docx, .pdf or .txt)
+                <input
+                  type="file"
+                  accept=".docx,.pdf,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain"
+                  disabled={factsFileBusy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void attachFactsFile(file);
+                    e.target.value = '';
+                  }}
+                  className={inputClass + ' mt-1'}
+                />
+              </label>
+              {factsFileBusy && <p className="text-xs text-indigo-700 dark:text-indigo-300">Reading facts file...</p>}
+              {factsFileName && <p className="text-xs text-slate-500">Attached facts: {factsFileName}. Extracted text is added to the case facts below.</p>}
             </div>
 
             <label className="block text-sm font-semibold">Case facts and drafting instructions

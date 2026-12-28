@@ -440,7 +440,7 @@ function extractBlocks(content: string): HtmlBlock[] {
   const html = normalizeNestedFamilyTreeDivs((content || '').trim());
   if (!html) return [];
 
-  const hasBlockTags = /<(p|div|hr|h[1-6]|center|blockquote|table)[\s/>]/i.test(html) || isPageBreakString(html);
+  const hasBlockTags = /<(p|div|section|hr|h[1-6]|center|blockquote|table)[\s/>]/i.test(html) || isPageBreakString(html);
 
   if (!hasBlockTags) {
     return html.split(/\r?\n/).map((line) => {
@@ -458,7 +458,7 @@ function extractBlocks(content: string): HtmlBlock[] {
   }
 
   const blocks: HtmlBlock[] = [];
-  const blockRe = /(<(table)([\s][^>]*)?>)([\s\S]*?)<\/table>|(<(p|div|hr|h[1-6]|center|blockquote)(\s[^>]*)?>)([\s\S]*?)<\/\6>|(<(?:hr|br|div|p)\s*\/?>)|([^<]+(?:<(?!\/?(p|div|hr|h[1-6]|center|blockquote|table)[\s/>])[^>]*>[^<]*)*)/gi;
+  const blockRe = /(<(table)([\s][^>]*)?>)([\s\S]*?)<\/table>|(<(p|div|section|hr|h[1-6]|center|blockquote)(\s[^>]*)?>)([\s\S]*?)<\/\6>|(<(?:hr|br|div|section|p)\s*\/?>)|([^<]+(?:<(?!\/?(p|div|section|hr|h[1-6]|center|blockquote|table)[\s/>])[^>]*>[^<]*)*)/gi;
 
   let match: RegExpExecArray | null;
 
@@ -482,7 +482,7 @@ function extractBlocks(content: string): HtmlBlock[] {
 
       // If this is a <div> that contains nested block-level content (tables, paragraphs),
       // recursively extract its children as individual blocks (e.g. family tree container)
-      if (tagName === 'div' && /\<(table|p|div|h[1-6]|center|blockquote)[\s\/\>]/i.test(innerHtml)) {
+      if ((tagName === 'div' || tagName === 'section') && /\<(table|p|div|section|h[1-6]|center|blockquote)[\s\/\>]/i.test(innerHtml)) {
         const childBlocks = extractBlocks(innerHtml);
         for (const cb of childBlocks) {
           blocks.push(cb);
