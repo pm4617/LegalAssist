@@ -33,7 +33,7 @@ This change extends the initial AI Drafting Studio with the private document wor
 - RLS is enabled on private documents, versions, audit events and owner-scoped workspace drafts.
 - The old anonymous all-access policy on `custom_drafts` is removed by the migration.
 - Telegram bot tokens are no longer returned by the status endpoint; Telegram configuration/test endpoints require sign-in, and webhook requests require the configured Telegram secret token.
-- Shared template reads remain public; template mutations require sign-in.
+- Shared template reads and mutations remain public for the existing workspace UI.
 
 ### Phase 7 — Audit trail
 - Private document create/update/delete, AI actions and exports write audit events.
