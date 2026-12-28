@@ -392,48 +392,36 @@ function isPageBreakString(str: string): boolean {
   );
 }
 
-function normalizeNestedFamilyTreeDivs(html: string): string {
-  const containerRe = /<div\b[^>]*class=["'][^"']*\bcourt-family-tree-container\b[^"']*["'][^>]*>/gi;
-  let result = '';
-  let cursor = 0;
-  let match: RegExpExecArray | null;
+function findMatchingCloseTag(
+  html: string,
+  openEnd: number,
+  tagName: string
+): { start: number; end: number } | null {
+  const tokenRe = new RegExp(`<(/?)${tagName}\\b[^>]*?(/?)>`, 'gi');
+  tokenRe.lastIndex = openEnd;
+  let depth = 1;
+  let token: RegExpExecArray | null;
 
-  while ((match = containerRe.exec(html)) !== null) {
-    const openEnd = match.index + match[0].length;
-    let depth = 1;
-    let scan = openEnd;
-    let closeStart = -1;
-    let closeEnd = -1;
-
-    while (depth > 0) {
-      const nextOpen = /<div\b[^>]*>/i.exec(html.slice(scan));
-      const nextClose = /<\/div\s*>/i.exec(html.slice(scan));
-      if (!nextClose) break;
-
-      const openIndex = nextOpen ? scan + nextOpen.index : Number.POSITIVE_INFINITY;
-      const closeIndex = scan + nextClose.index;
-      if (openIndex < closeIndex) {
-        depth++;
-        scan = openIndex + nextOpen![0].length;
-      } else {
-        depth--;
-        closeStart = closeIndex;
-        closeEnd = closeIndex + nextClose[0].length;
-        scan = closeEnd;
+  while ((token = tokenRe.exec(html)) !== null) {
+    const isClosing = token[1] === '/';
+    const isSelfClosing = !isClosing && token[2] === '/';
+    if (isSelfClosing) continue;
+    if (isClosing) {
+      depth--;
+      if (depth === 0) {
+        return { start: token.index, end: token.index + token[0].length };
       }
+    } else {
+      depth++;
     }
-
-    if (depth !== 0 || closeStart < 0) continue;
-
-    const inner = html.slice(openEnd, closeStart)
-      .replace(/<div\b/gi, '<section')
-      .replace(/<\/div\s*>/gi, '</section>');
-    result += html.slice(cursor, openEnd) + inner + html.slice(closeStart, closeEnd);
-    cursor = closeEnd;
-    containerRe.lastIndex = closeEnd;
   }
+  return null;
+}
 
-  return result ? result + html.slice(cursor) : html;
+function normalizeNestedFamilyTreeDivs(html: string): string {
+  // Balanced tag scanning inside extractBlocks now handles nested <div>/<section>/<table>
+  // elements directly without rewriting inner <div> tags (which previously broke family tree tables).
+  return html;
 }
 
 function extractBlocks(content: string): HtmlBlock[] {
@@ -458,31 +446,49 @@ function extractBlocks(content: string): HtmlBlock[] {
   }
 
   const blocks: HtmlBlock[] = [];
-  const blockRe = /(<(table)([\s][^>]*)?>)([\s\S]*?)<\/table>|(<(p|div|section|hr|h[1-6]|center|blockquote)(\s[^>]*)?>)([\s\S]*?)<\/\6>|(<(?:hr|br|div|section|p)\s*\/?>)|([^<]+(?:<(?!\/?(p|div|section|hr|h[1-6]|center|blockquote|table)[\s/>])[^>]*>[^<]*)*)/gi;
+  const blockRe = /(<(table)([\s][^>]*)?>)|(<(p|div|section|hr|h[1-6]|center|blockquote)(\s[^>]*)?>)|(<(?:hr|br|div|section|p)\s*\/?>)|(<\/(?:p|div|section|hr|h[1-6]|center|blockquote|table|td|th|tr|tbody|thead|tfoot)\s*>)|([^<]+(?:<(?!\/?(p|div|section|hr|h[1-6]|center|blockquote|table|td|th|tr|tbody|thead|tfoot)[\s/>])[^>]*>[^<]*)*)/gi;
 
   let match: RegExpExecArray | null;
 
   while ((match = blockRe.exec(html)) !== null) {
     if (match[1] && match[2]?.toLowerCase() === 'table') {
-      const fullTableHtml = match[1] + (match[4] || '') + '</table>';
+      const openTag = match[1];
+      const openEnd = match.index + openTag.length;
+      const close = findMatchingCloseTag(html, openEnd, 'table');
+      const fullTableHtml = close
+        ? html.slice(match.index, close.end)
+        : html.slice(match.index);
+      if (close) blockRe.lastIndex = close.end;
+      else blockRe.lastIndex = html.length;
       blocks.push({
-        html: '', openTag: match[1], tableHtml: fullTableHtml,
+        html: '', openTag, tableHtml: fullTableHtml,
         alignment: '', isPageBreak: false, isHeading: false, isTable: true,
       });
 
-    } else if (match[5]) {
-      const openTag = match[5];
-      const tagName = (match[6] || '').toLowerCase();
-      const innerHtml = match[8] || '';
+    } else if (match[4]) {
+      const openTag = match[4];
+      const tagName = (match[5] || '').toLowerCase();
+      const openEnd = match.index + openTag.length;
 
-      if (isPageBreakString(openTag) || isPageBreakString(innerHtml) || tagName === 'hr') {
+      if (tagName === 'hr' || /\/>$/.test(openTag)) {
+        if (isPageBreakString(openTag) || tagName === 'hr') {
+          blocks.push({ html: '', openTag: '', tableHtml: '', alignment: '', isPageBreak: true, isHeading: false, isTable: false });
+        }
+        continue;
+      }
+
+      const close = findMatchingCloseTag(html, openEnd, tagName);
+      const innerHtml = close ? html.slice(openEnd, close.start) : html.slice(openEnd);
+      blockRe.lastIndex = close ? close.end : html.length;
+
+      if (isPageBreakString(openTag) || isPageBreakString(innerHtml)) {
         blocks.push({ html: '', openTag: '', tableHtml: '', alignment: '', isPageBreak: true, isHeading: false, isTable: false });
         continue;
       }
 
-      // If this is a <div> that contains nested block-level content (tables, paragraphs),
+      // If this is a <div>/<section> that contains nested block-level content (tables, paragraphs),
       // recursively extract its children as individual blocks (e.g. family tree container)
-      if ((tagName === 'div' || tagName === 'section') && /\<(table|p|div|section|h[1-6]|center|blockquote)[\s\/\>]/i.test(innerHtml)) {
+      if ((tagName === 'div' || tagName === 'section') && /<(table|p|div|section|h[1-6]|center|blockquote)[\s/>]/i.test(innerHtml)) {
         const childBlocks = extractBlocks(innerHtml);
         for (const cb of childBlocks) {
           blocks.push(cb);
@@ -502,16 +508,20 @@ function extractBlocks(content: string): HtmlBlock[] {
 
       blocks.push({ html: innerHtml, openTag, tableHtml: '', alignment, isPageBreak: false, isHeading, isTable: false });
 
-    } else if (match[9]) {
-      const selfTag = match[9];
+    } else if (match[7]) {
+      const selfTag = match[7];
       if (isPageBreakString(selfTag) || /^<hr/i.test(selfTag)) {
         blocks.push({ html: '', openTag: '', tableHtml: '', alignment: '', isPageBreak: true, isHeading: false, isTable: false });
       } else {
         blocks.push({ html: '', openTag: '', tableHtml: '', alignment: '', isPageBreak: false, isHeading: false, isTable: false });
       }
 
-    } else if (match[10]) {
-      const raw = match[10].trim();
+    } else if (match[8]) {
+      // Stray closing tag — skip safely rather than leaking raw markup into DOCX/PDF text.
+      continue;
+
+    } else if (match[9]) {
+      const raw = match[9].trim();
       if (raw) {
         if (isPageBreakString(raw)) {
           blocks.push({ html: '', openTag: '', tableHtml: '', alignment: '', isPageBreak: true, isHeading: false, isTable: false });

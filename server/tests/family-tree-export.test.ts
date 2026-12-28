@@ -13,13 +13,35 @@ test('family tree HTML does not leak raw div/table tags into exported DOCX', asy
         <b><span style="font-size: 14pt; font-family: 'Noto Sans Devanagari UI', 'Mangal', sans-serif;">अर्जदार यांचा वंशावृक्ष/ वंशावळ</span></b>
       </p>
       <div class="family-tree-branch" style="text-align: center; margin-bottom: 22pt; font-family: 'Noto Sans Devanagari UI', 'Mangal', sans-serif;">
-        <p class="family-tree-head" align="center" style="text-align: center; font-weight: bold; font-size: 13pt; margin-bottom: 2pt; line-height: 140%;"><b>कै. रामराव महाजन</b></p>
+        <p class="family-tree-head" align="center" style="text-align: center; font-weight: bold; font-size: 13pt; margin-bottom: 2pt; line-height: 140%;"><b>कै. नामदेव दगडू पाटील <span style="font-size: 11pt; font-weight: normal; color: #444;">(मयत)</span></b></p>
         <p class="family-tree-arrow" align="center" style="text-align: center; font-size: 13pt; margin: 0 0 2pt 0; line-height: 1; color: #333;">↓</p>
         <table class="family-tree-table" align="center" border="0" cellspacing="0" cellpadding="0" style="width: 95%; max-width: 750px; margin: 0 auto; border-collapse: collapse; text-align: center; border: none;">
           <tbody>
             <tr>
-              <td width="50%" style="width: 50%; padding: 4pt 4pt; text-align: center; vertical-align: top; font-size: 12pt; line-height: 130%;"><b>मुलगा</b></td>
-              <td width="50%" style="width: 50%; padding: 4pt 4pt; text-align: center; vertical-align: top; font-size: 12pt; line-height: 130%;"><b>मुलगी</b></td>
+              <td width="33%" style="width: 33%; padding: 0; height: 10px; border-top: 2px solid #444; text-align: center; vertical-align: top;"><div style="font-size: 11pt; line-height: 1; color: #444; margin-top: -1px;">↓</div></td>
+              <td width="33%" style="width: 33%; padding: 0; height: 10px; border-top: 2px solid #444; text-align: center; vertical-align: top;"><div style="font-size: 11pt; line-height: 1; color: #444; margin-top: -1px;">↓</div></td>
+              <td width="33%" style="width: 33%; padding: 0; height: 10px; border-top: 2px solid #444; text-align: center; vertical-align: top;"><div style="font-size: 11pt; line-height: 1; color: #444; margin-top: -1px;">↓</div></td>
+            </tr>
+            <tr>
+              <td width="33%" style="width: 33%; padding: 4pt 4pt; text-align: center; vertical-align: top;"><b>कै. गोविंद नामदेव पाटील</b><div style="font-size: 10.5pt;">मुलगा</div><div style="font-size: 10pt;">(मयत)</div></td>
+              <td width="33%" style="width: 33%; padding: 4pt 4pt; text-align: center; vertical-align: top;"><b>हिरालाल नामदेव पाटील (वय ६०)</b><div style="font-size: 10.5pt;">मुलगा</div><div style="font-size: 10pt;">(हयात)</div></td>
+              <td width="33%" style="width: 33%; padding: 4pt 4pt; text-align: center; vertical-align: top;"><b>शैला निवृत्ती पाटील (वय ५५)</b><div style="font-size: 10.5pt;">मुलगी</div><div style="font-size: 10pt;">(हयात)</div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="family-tree-branch" style="text-align: center; margin-bottom: 22pt; font-family: 'Noto Sans Devanagari UI', 'Mangal', sans-serif;">
+        <p class="family-tree-head" align="center" style="text-align: center; font-weight: bold; font-size: 13pt; margin-bottom: 2pt; line-height: 140%;"><b>कै. गोविंद नामदेव पाटील यांचे वारस (मयत)</b></p>
+        <p class="family-tree-arrow" align="center" style="text-align: center; font-size: 13pt; margin: 0 0 2pt 0; line-height: 1; color: #333;">↓</p>
+        <table class="family-tree-table" align="center" border="0" cellspacing="0" cellpadding="0" style="width: 95%; max-width: 750px; margin: 0 auto; border-collapse: collapse; text-align: center; border: none;">
+          <tbody>
+            <tr>
+              <td width="50%" style="width: 50%; padding: 0; height: 10px; border-top: 2px solid #444; text-align: center; vertical-align: top;"><div style="font-size: 11pt; line-height: 1; color: #444; margin-top: -1px;">↓</div></td>
+              <td width="50%" style="width: 50%; padding: 0; height: 10px; border-top: 2px solid #444; text-align: center; vertical-align: top;"><div style="font-size: 11pt; line-height: 1; color: #444; margin-top: -1px;">↓</div></td>
+            </tr>
+            <tr>
+              <td width="50%" style="width: 50%; padding: 4pt 4pt; text-align: center; vertical-align: top;"><b>कल्पना गोविंद पाटील (वय ५०)</b><div style="font-size: 10.5pt;">पत्नी</div><div style="font-size: 10pt;">(हयात)</div></td>
+              <td width="50%" style="width: 50%; padding: 4pt 4pt; text-align: center; vertical-align: top;"><b>दर्शन गोविंद पाटील (वय २५)</b><div style="font-size: 10.5pt;">मुलगा</div><div style="font-size: 10pt;">(हयात)</div></td>
             </tr>
           </tbody>
         </table>
@@ -42,8 +64,13 @@ test('family tree HTML does not leak raw div/table tags into exported DOCX', asy
       { encoding: 'utf8' }
     );
 
-    assert.doesNotMatch(xml, /court-family-tree-container|family-tree-table|<div class=|<section class=|<table class=/i);
-    assert.match(xml, /अर्जदार यांचा वंशावृक्ष|मुलगा|मुलगी/i);
+    assert.doesNotMatch(xml, /court-family-tree-container|family-tree-table|table class=|section style=|\/td>|\/table>|\/section>|<div class=|<section class=/i);
+    assert.match(xml, /अर्जदार यांचा वंशावृक्ष/);
+    assert.match(xml, /कै\. नामदेव दगडू पाटील/);
+    assert.match(xml, /हिरालाल नामदेव पाटील/);
+    assert.match(xml, /कल्पना गोविंद पाटील/);
+    assert.match(xml, /दर्शन गोविंद पाटील/);
+    assert.match(xml, /<w:tbl>/);
   } finally {
     try { unlinkSync(tmpPath); } catch {}
   }
