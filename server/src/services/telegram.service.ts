@@ -249,7 +249,7 @@ export class TelegramBotService {
           chatId,
           `🏛️ <b>LegalAssist Telegram Bot Help</b>\n\n` +
           `• /start, /new किंवा /templates - सर्व मसुदे पहा व निवडा (Select template & choose format)\n` +
-          `• /studio किंवा /ailegalstudio - template attach करा, case facts पाठवा आणि DOCX/PDF मिळवा\n` +
+          `• /studio किंवा /ailegalstudio - विद्यमान template निवडा किंवा .docx/.pdf file upload करा, case facts पाठवा आणि DOCX/PDF मिळवा\n` +
           `• ⭐ चिन्हांकित मसुदे - तुमचे स्वतःचे Custom Templates\n` +
           `• /skip - Skip optional question in questionnaire\n` +
           `• /cancel - Cancel current session\n` +
@@ -289,6 +289,11 @@ export class TelegramBotService {
 
       if (session.state === 'AWAITING_NARRATION') {
         await this.processNarrationInput(chatId, session, text);
+        return;
+      }
+
+      if (session.state === 'AILEGAL_AWAITING_TEMPLATE') {
+        await this.sendStudioTemplateChoiceMenu(chatId);
         return;
       }
 
@@ -336,6 +341,16 @@ export class TelegramBotService {
       if (data.startsWith('tmpl_')) {
         const templateId = data.replace('tmpl_', '');
         await this.handleTemplateSelected(chatId, templateId);
+      } else if (data === 'studio_menu') {
+        await this.handleStudio(chatId);
+      } else if (data === 'studio_upload_tmpl') {
+        await this.promptStudioTemplateUpload(chatId);
+      } else if (data.startsWith('studio_pg_')) {
+        const page = parseInt(data.replace('studio_pg_', ''), 10);
+        await this.handleStudioTemplateList(chatId, isNaN(page) ? 0 : page);
+      } else if (data.startsWith('st_')) {
+        const templateId = data.slice(3);
+        await this.handleStudioTemplateSelected(chatId, templateId);
       } else if (data.startsWith('mode_wizard_') || data === 'mode_wizard') {
         const session = this.sessions.get(chatId);
         const templateId = data.startsWith('mode_wizard_') ? data.replace('mode_wizard_', '') : (session?.templateId || '');
@@ -400,13 +415,148 @@ export class TelegramBotService {
       facts: {},
       updatedAt: Date.now(),
     });
-    await this.sendMessage(
+    await this.sendStudioTemplateChoiceMenu(chatId);
+  }
+
+  private async sendStudioTemplateChoiceMenu(chatId: number) {
+    await this.sendMessageWithKeyboard(
       chatId,
       `🏛️ <b>AI Legal Drafting Studio</b>\n\n` +
-      `१) कृपया template <b>.docx</b> किंवा <b>.pdf</b> file attach करा.\n` +
+      `१) खालीलपैकी पर्याय निवडा:\n` +
+      `• <b>विद्यमान मसुदा निवडा</b> (LegalAssist template list मधून निवडा), किंवा\n` +
+      `• <b>Template File Upload करा</b> (थेट <b>.docx</b> किंवा <b>.pdf</b> file attach करा).\n` +
       `२) त्यानंतर case facts / केसचे तपशील पाठवा.\n` +
-      `३) DOCX, PDF किंवा दोन्ही निवडा.\n\n` +
-      `<i>रद्द करण्यासाठी /cancel दाबा.</i>`
+      `३) DOCX, PDF किंवा दोन्ही निवडा.`,
+      {
+        inline_keyboard: [
+          [{ text: '📚 विद्यमान मसुदा निवडा (Select Template)', callback_data: 'studio_pg_0' }],
+          [{ text: '📎 Template File Upload करा (.docx / .pdf)', callback_data: 'studio_upload_tmpl' }],
+          [{ text: '❌ रद्द करा (Cancel)', callback_data: 'cmd_cancel' }],
+        ],
+      }
+    );
+  }
+
+  private async promptStudioTemplateUpload(chatId: number) {
+    const existing = this.sessions.get(chatId);
+    this.sessions.set(chatId, {
+      chatId,
+      state: 'AILEGAL_AWAITING_TEMPLATE',
+      currentFieldIndex: 0,
+      facts: existing?.facts || {},
+      updatedAt: Date.now(),
+    });
+    await this.sendMessageWithKeyboard(
+      chatId,
+      `📎 कृपया template ची <b>.docx</b> किंवा <b>.pdf</b> file या चॅटमध्ये attach करून पाठवा (कमाल 3 MB).\n\n<i>किंवा खालील बटनावर क्लिक करून विद्यमान मसुदा निवडा.</i>`,
+      {
+        inline_keyboard: [
+          [{ text: '📚 विद्यमान मसुदा निवडा (Select Template)', callback_data: 'studio_pg_0' }],
+          [{ text: '❌ रद्द करा (Cancel)', callback_data: 'cmd_cancel' }],
+        ],
+      }
+    );
+  }
+
+  private async getSortedTemplates(): Promise<LegalTemplate[]> {
+    const templates = await templateService.getAllTemplatesAsync();
+    if (!templates || templates.length === 0) return [];
+    // Prioritize custom templates first, then sort by latest updatedAt or createdAt
+    return [...templates].sort((a, b) => {
+      const isCustomA = !a.isBuiltIn ? 1 : 0;
+      const isCustomB = !b.isBuiltIn ? 1 : 0;
+      if (isCustomA !== isCustomB) {
+        return isCustomB - isCustomA;
+      }
+      const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+      const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+      return timeB - timeA;
+    });
+  }
+
+  private async handleStudioTemplateList(chatId: number, page: number = 0) {
+    const templates = await this.getSortedTemplates();
+    if (templates.length === 0) {
+      await this.sendMessageWithKeyboard(
+        chatId,
+        '⚠️ सिस्टममध्ये सध्या कोणतेही templates उपलब्ध नाहीत. कृपया <b>.docx</b> किंवा <b>.pdf</b> file upload करा.',
+        {
+          inline_keyboard: [
+            [{ text: '📎 Template File Upload करा (.docx / .pdf)', callback_data: 'studio_upload_tmpl' }],
+            [{ text: '❌ रद्द करा (Cancel)', callback_data: 'cmd_cancel' }],
+          ],
+        }
+      );
+      return;
+    }
+
+    const totalPages = Math.ceil(templates.length / TelegramBotService.PAGE_SIZE);
+    const safePage = Math.max(0, Math.min(page, totalPages - 1));
+    const inlineKeyboard = this.buildTemplatePageKeyboard(templates, safePage, 'st_', 'studio_pg_');
+    inlineKeyboard.push([
+      { text: '📎 Upload File Instead', callback_data: 'studio_upload_tmpl' },
+      { text: '❌ Cancel', callback_data: 'cmd_cancel' },
+    ]);
+
+    const existing = this.sessions.get(chatId);
+    this.sessions.set(chatId, {
+      chatId,
+      state: 'AILEGAL_AWAITING_TEMPLATE',
+      currentFieldIndex: 0,
+      facts: existing?.facts || {},
+      updatedAt: Date.now(),
+    });
+
+    const pageInfo = totalPages > 1 ? ` (Page ${safePage + 1} of ${totalPages})` : '';
+    const customCount = templates.filter((t) => !t.isBuiltIn).length;
+    const customHint = customCount > 0 ? `\n\n⭐ <i>चिन्हांकित मसुदे तुमचे स्वतःचे Custom Templates आहेत.</i>` : '';
+
+    await this.sendMessageWithKeyboard(
+      chatId,
+      `📚 <b>AI Legal Drafting Studio — Template निवडा${pageInfo}:</b>\n\n<i>तुम्ही यादीतून template निवडू शकता किंवा थेट .docx/.pdf file attach करू शकता.</i>${customHint}`,
+      { inline_keyboard: inlineKeyboard }
+    );
+  }
+
+  private async handleStudioTemplateSelected(chatId: number, templateId: string) {
+    const template = await templateService.getTemplateAsync(templateId);
+    if (!template || !String(template.templateText || '').trim()) {
+      await this.sendMessageWithKeyboard(
+        chatId,
+        '⚠️ निवडलेला मसुदा सापडला नाही किंवा त्यात template text नाही. कृपया दुसरा मसुदा निवडा किंवा file upload करा.',
+        {
+          inline_keyboard: [
+            [{ text: '📚 विद्यमान मसुदा निवडा', callback_data: 'studio_pg_0' }],
+            [{ text: '📎 Template File Upload करा', callback_data: 'studio_upload_tmpl' }],
+          ],
+        }
+      );
+      return;
+    }
+
+    const displayName = template.titleMr || template.title;
+    this.sessions.set(chatId, {
+      chatId,
+      state: 'AILEGAL_AWAITING_FACTS',
+      templateId: template.id,
+      templateText: template.templateText,
+      templateFileName: displayName,
+      currentFieldIndex: 0,
+      facts: {},
+      updatedAt: Date.now(),
+    });
+
+    await this.sendMessageWithKeyboard(
+      chatId,
+      `✅ Template निवडला: <b>${escapeHtml(displayName)}</b>\n\n२) आता case facts / केसचे पूर्ण तपशील एका मेसेजमध्ये पाठवा.`,
+      {
+        inline_keyboard: [
+          [
+            { text: '◀️ Template बदला', callback_data: 'studio_menu' },
+            { text: '❌ Cancel', callback_data: 'cmd_cancel' },
+          ],
+        ],
+      }
     );
   }
 
@@ -441,6 +591,7 @@ export class TelegramBotService {
       templateText = templateText.replace(/\r\n?/g, '\n').replace(/\n{4,}/g, '\n\n\n').trim();
       if (!templateText) throw new Error('No readable template text found.');
 
+      session.templateId = undefined;
       session.templateText = templateText;
       session.templateFileName = fileName;
       session.state = 'AILEGAL_AWAITING_FACTS';
@@ -490,15 +641,15 @@ export class TelegramBotService {
     await this.sendMessage(chatId, '⚙️ AI draft तयार करत आहे... कृपया थोडा वेळ थांबा.');
 
     try {
+      const title = session.templateFileName || 'Legal Document';
       const generated = await generateDirectDraftForTelegram({
         prompt: session.studioFacts,
         templateText: session.templateText,
-        documentType: 'Legal Document',
+        documentType: title,
         language: 'bilingual',
         jurisdiction: 'Maharashtra, India',
         apiKey: process.env.GEMINI_API_KEY,
       });
-      const title = 'Legal Document';
       const baseName = `AI_Legal_Draft_${Date.now().toString().slice(-6)}`;
 
       if (format === 'docx' || format === 'both') {
@@ -518,7 +669,12 @@ export class TelegramBotService {
   }
 
   /** Builds a paginated inline keyboard for the template list */
-  private buildTemplatePageKeyboard(templates: any[], page: number): any[][] {
+  private buildTemplatePageKeyboard(
+    templates: any[],
+    page: number,
+    templatePrefix: string = 'tmpl_',
+    pagePrefix: string = 'pg_'
+  ): any[][] {
     const pageSize = TelegramBotService.PAGE_SIZE;
     const total = templates.length;
     const totalPages = Math.ceil(total / pageSize);
@@ -534,17 +690,17 @@ export class TelegramBotService {
       const prefix = isCustom ? '⭐ ' : '📜 ';
       const titleText = t.titleMr || t.title;
       const label = `${prefix}${titleText}`.substring(0, 60);
-      const cbData = `tmpl_${t.id}`.substring(0, 64);
+      const cbData = `${templatePrefix}${t.id}`.substring(0, 64);
       keyboard.push([{ text: label, callback_data: cbData }]);
     });
 
     // Navigation row
     const navRow: any[] = [];
     if (page > 0) {
-      navRow.push({ text: '◀ Back', callback_data: `pg_${page - 1}` });
+      navRow.push({ text: '◀ Back', callback_data: `${pagePrefix}${page - 1}` });
     }
     if (page < totalPages - 1) {
-      navRow.push({ text: `▶ Next (${start + pageSize + 1}–${Math.min((page + 2) * pageSize, total)} of ${total})`, callback_data: `pg_${page + 1}` });
+      navRow.push({ text: `▶ Next (${start + pageSize + 1}–${Math.min((page + 2) * pageSize, total)} of ${total})`, callback_data: `${pagePrefix}${page + 1}` });
     }
     if (navRow.length > 0) keyboard.push(navRow);
 
@@ -552,23 +708,11 @@ export class TelegramBotService {
   }
 
   private async handleStart(chatId: number, page: number = 0) {
-    let templates = await templateService.getAllTemplatesAsync();
-    if (!templates || templates.length === 0) {
+    const templates = await this.getSortedTemplates();
+    if (templates.length === 0) {
       await this.sendMessage(chatId, '⚠️ No legal templates found in system.');
       return;
     }
-
-    // Prioritize custom templates first, then sort by latest updatedAt or createdAt
-    templates = [...templates].sort((a, b) => {
-      const isCustomA = !a.isBuiltIn ? 1 : 0;
-      const isCustomB = !b.isBuiltIn ? 1 : 0;
-      if (isCustomA !== isCustomB) {
-        return isCustomB - isCustomA;
-      }
-      const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
-      const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
-      return timeB - timeA;
-    });
 
     const inlineKeyboard = this.buildTemplatePageKeyboard(templates, page);
     const totalPages = Math.ceil(templates.length / TelegramBotService.PAGE_SIZE);
