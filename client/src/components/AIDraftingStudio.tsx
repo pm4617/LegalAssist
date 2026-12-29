@@ -6,13 +6,16 @@ import {
   Image as ImageIcon,
   Loader2,
   Paperclip,
+  Pencil,
   Plus,
   Upload,
   X,
 } from 'lucide-react';
+import { LegalTemplate } from '../types';
+import { TemplateEditorModal } from './TemplateEditorModal';
 
 type Language = 'en' | 'mr' | 'bilingual';
-type TemplateOption = { id: string; title: string; titleMr?: string; templateText?: string; language?: Language };
+type TemplateOption = LegalTemplate;
 
 type AttachedFileKind = 'image' | 'pdf' | 'docx' | 'text';
 type AttachedFileStatus = 'reading' | 'ready' | 'error';
@@ -205,6 +208,9 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [attachmentStatus, setAttachmentStatus] = useState('');
   const [templates, setTemplates] = useState<TemplateOption[]>([]);
+  const [editingTemplate, setEditingTemplate] = useState<LegalTemplate | null>(null);
+  const [isTemplateEditorOpen, setIsTemplateEditorOpen] = useState(false);
+  const [editTemplateBusy, setEditTemplateBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [reviewNotes, setReviewNotes] = useState('');
   const [refineInstruction, setRefineInstruction] = useState('');
@@ -221,10 +227,14 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
   const attachmentHelpId = useId();
   const refineInputId = useId();
 
-  useEffect(() => {
-    fetch('/api/templates').then(r => r.json()).then(items => {
+  const loadTemplates = () => {
+    return fetch('/api/templates').then(r => r.json()).then(items => {
       if (Array.isArray(items)) setTemplates(items);
     }).catch(() => {});
+  };
+
+  useEffect(() => {
+    void loadTemplates();
   }, []);
 
   const readyAttachments = useMemo(
@@ -349,6 +359,62 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
       if (!response.ok) throw new Error(template.error || 'Unable to load template.');
       setTemplateText(template.templateText || '');
     } catch (err: any) { setError(err.message); }
+  };
+
+  const openEditTemplate = async () => {
+    if (!templateId) {
+      setError('Select an existing template from the dropdown first to edit it.');
+      return;
+    }
+    setEditTemplateBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/templates/${encodeURIComponent(templateId)}`);
+      const template = await response.json();
+      if (!response.ok) throw new Error(template.error || 'Unable to load template for editing.');
+      setEditingTemplate(template as LegalTemplate);
+      setIsTemplateEditorOpen(true);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to open template editor.');
+    } finally {
+      setEditTemplateBusy(false);
+    }
+  };
+
+  const handleSaveEditedTemplate = async (updated: LegalTemplate) => {
+    const isBuiltInSource = Boolean(editingTemplate?.isBuiltIn);
+    let url = `/api/templates/${encodeURIComponent(updated.id)}`;
+    let method: 'PUT' | 'POST' = 'PUT';
+    let payload: LegalTemplate = updated;
+
+    if (isBuiltInSource) {
+      const suffix = Date.now().toString().slice(-4);
+      const safeBase = updated.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48) || 'template';
+      payload = {
+        ...updated,
+        id: `${safeBase}-copy-${suffix}`,
+        title: updated.title.includes('(Copy)') ? updated.title : `${updated.title} (Copy)`,
+        isBuiltIn: false,
+      };
+      url = '/api/templates';
+      method = 'POST';
+    }
+
+    const response = await fetch(url, {
+      method,
+      headers: new Headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    const saved = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(saved.error || 'Failed to save template.');
+    }
+    await loadTemplates();
+    setTemplateId(saved.id || payload.id);
+    setTemplateText(saved.templateText ?? payload.templateText ?? '');
+    setTemplateFileName('');
+    setIsTemplateEditorOpen(false);
+    setEditingTemplate(null);
   };
 
   const attachTemplateFile = async (file: File) => {
@@ -737,10 +803,23 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
               {templateFileName && <p className="text-xs text-slate-500">Attached template: {templateFileName}</p>}
               <div>
                 <label htmlFor={templateSelectId} className="block text-sm font-semibold mb-1">Choose an existing LegalAssist template</label>
-                <select id={templateSelectId} className={inputClass} value={templateId} onChange={e => selectTemplate(e.target.value)}>
-                  <option value="">Choose a template...</option>
-                  {templates.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-                </select>
+                <div className="flex items-center gap-2">
+                  <select id={templateSelectId} className={inputClass + ' flex-1 min-w-0'} value={templateId} onChange={e => selectTemplate(e.target.value)}>
+                    <option value="">Choose a template...</option>
+                    {templates.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!templateId || editTemplateBusy}
+                    onClick={() => void openEditTemplate()}
+                    className={buttonClass + ' shrink-0 border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 inline-flex items-center gap-1.5 whitespace-nowrap'}
+                    title={templateId ? 'Edit selected template' : 'Select a template first to edit it'}
+                    aria-label="Edit selected template"
+                  >
+                    {editTemplateBusy ? <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" /> : <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                    <span>Edit Template</span>
+                  </button>
+                </div>
               </div>
               <div>
                 <label htmlFor={templateTextId} className="block text-sm font-semibold mb-1">Template text (editable)</label>
@@ -966,6 +1045,20 @@ export const AIDraftingStudio: React.FC<Props> = ({ apiKey, onClose, onApply, fu
           </div>
         </div>
       </section>
+      {isTemplateEditorOpen && (
+        <div className="relative z-[120]">
+          <TemplateEditorModal
+            isOpen={isTemplateEditorOpen}
+            onClose={() => {
+              setIsTemplateEditorOpen(false);
+              setEditingTemplate(null);
+            }}
+            onSave={handleSaveEditedTemplate}
+            initialTemplate={editingTemplate}
+            allTemplates={templates}
+          />
+        </div>
+      )}
     </div>
   );
 };

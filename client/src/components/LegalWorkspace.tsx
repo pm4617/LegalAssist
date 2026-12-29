@@ -2300,35 +2300,35 @@ Always include: one to fill client details, one to audit compliance, one templat
   };
 
   return (
-    <div className="flex flex-col h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-hidden font-sans transition-colors duration-200">
+    <div className="flex flex-col h-[100dvh] bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-x-hidden overflow-y-hidden font-sans transition-colors duration-200">
       {isAIDraftingStudioOpen && <AIDraftingStudio apiKey={apiKey} onClose={() => setIsAIDraftingStudioOpen(false)} onApply={(content, title) => { setDocumentBody(content); setDocumentTitle(title); setViewMode("preview"); setIsAIDraftingStudioOpen(false); }} />}
       {/* Top Navbar */}
-      <div className="no-print absolute top-3 right-24 z-40"><button onClick={() => setIsAIDraftingStudioOpen(true)} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"><Sparkles className="w-4 h-4" /> AI Draft</button></div>
-      <header className="no-print h-16 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 lg:px-6 flex items-center justify-between z-30 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-600/30">
-            <Scale className="w-5 h-5 text-white" />
+      <header className="no-print min-h-14 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 lg:px-6 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 z-30 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+          <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-600/30 shrink-0">
+            <Scale className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="font-bold text-slate-900 dark:text-white tracking-tight text-base sm:text-lg">JurisCopilot</h1>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-medium">
+              <h1 className="font-bold text-slate-900 dark:text-white tracking-tight text-sm sm:text-base lg:text-lg whitespace-nowrap">JurisCopilot</h1>
+              <span className="hidden xl:inline text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-medium whitespace-nowrap">
                 Legal AI Copilot
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+            <p className="text-xs text-slate-500 dark:text-slate-400 hidden lg:block truncate">
               Advocate Studio & Intelligent Document Drafter
             </p>
           </div>
         </div>
 
         {/* Center: Template Picker */}
-        <div className="flex items-center gap-2 max-w-xs sm:max-w-md w-full mx-2">
+        <div className="order-3 md:order-none w-full md:flex-1 md:max-w-xs lg:max-w-md min-w-0">
           <div className="relative w-full">
             <select
               value={selectedTemplateId}
               onChange={(e) => setSelectedTemplateId(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-white text-xs sm:text-sm rounded-xl py-2 pl-3 pr-8 focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none font-medium truncate transition cursor-pointer"
+              aria-label="Select legal template"
+              className="w-full min-h-[38px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-slate-900 dark:text-white text-xs sm:text-sm rounded-xl py-1.5 pl-3 pr-8 focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none font-medium truncate transition cursor-pointer"
             >
               {templates.map((tmpl) => (
                 <option key={tmpl.id} value={tmpl.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
@@ -2336,89 +2336,100 @@ Always include: one to fill client details, one to audit compliance, one templat
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-3 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-2">
+        {/* Right Actions (scrollable single strip on mobile/tablet, full row on desktop) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none flex-nowrap max-w-full min-w-0 lg:overflow-visible">
           {/* Device Mode Switcher (PC / Desktop, Tablet, Mobile, Auto) */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-300 dark:border-slate-700/80 text-xs shadow-inner">
+          <div className="shrink-0 flex items-center bg-slate-100 dark:bg-slate-800/90 p-0.5 rounded-xl border border-slate-300 dark:border-slate-700/80 text-xs shadow-inner">
             <button
+              type="button"
               onClick={() => setDeviceMode('desktop')}
-              className={`px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition ${
+              className={`min-h-[34px] px-2 py-1 rounded-lg font-medium flex items-center gap-1 transition ${
                 deviceMode === 'desktop'
                   ? 'bg-indigo-600 text-white shadow'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
               title="PC / Desktop Mode (Side-by-side Resizable Split View)"
+              aria-label="PC / Desktop Mode"
             >
-              <Monitor className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">PC / Desktop</span>
+              <Monitor className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden 2xl:inline">Desktop</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setDeviceMode('tablet')}
-              className={`px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition ${
+              className={`min-h-[34px] px-2 py-1 rounded-lg font-medium flex items-center gap-1 transition ${
                 deviceMode === 'tablet'
                   ? 'bg-indigo-600 text-white shadow'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
               title="Tablet Mode (Touch-friendly 44px targets, Segmented Switcher & Slide-over Drawer)"
+              aria-label="Tablet Mode"
             >
-              <Tablet className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Tablet</span>
+              <Tablet className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden 2xl:inline">Tablet</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setDeviceMode('mobile')}
-              className={`px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition ${
+              className={`min-h-[34px] px-2 py-1 rounded-lg font-medium flex items-center gap-1 transition ${
                 deviceMode === 'mobile'
                   ? 'bg-indigo-600 text-white shadow'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
               title="Mobile Mode (Compact 1-Column Touch Layout)"
+              aria-label="Mobile Mode"
             >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Mobile</span>
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden 2xl:inline">Mobile</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setDeviceMode('auto')}
-              className={`px-2 py-1.5 rounded-lg font-medium flex items-center gap-1 transition ${
+              className={`min-h-[34px] px-2 py-1 rounded-lg font-medium flex items-center gap-1 transition ${
                 deviceMode === 'auto'
                   ? 'bg-slate-200 dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-sm font-semibold'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
               }`}
               title={`Auto Responsive Sensing (Active: ${effectiveDevice.toUpperCase()})`}
+              aria-label={`Auto Responsive Sensing (${effectiveDevice})`}
             >
-              <Sliders className="w-3 h-3 text-indigo-500" />
+              <Sliders className="w-3 h-3 text-indigo-500 shrink-0" />
               <span className="text-[10px] uppercase font-bold tracking-wider">Auto</span>
             </button>
           </div>
 
           {/* Desktop Sub-View Mode Toggle (Split / Form / Preview) */}
           {effectiveDevice === 'desktop' && (
-            <div className="hidden xl:flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-300 dark:border-slate-700 text-xs">
+            <div className="hidden xl:flex shrink-0 items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs">
               <button
+                type="button"
                 onClick={() => setViewMode('split')}
-                className={`px-3 py-1.5 rounded-lg font-medium transition ${
+                className={`px-2.5 py-1.5 rounded-lg font-medium transition whitespace-nowrap ${
                   viewMode === 'split' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 Split View
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('form')}
-                className={`px-3 py-1.5 rounded-lg font-medium transition ${
+                className={`px-2.5 py-1.5 rounded-lg font-medium transition whitespace-nowrap ${
                   viewMode === 'form' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 Form Wizard
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('preview')}
-                className={`px-3 py-1.5 rounded-lg font-medium transition ${
+                className={`px-2.5 py-1.5 rounded-lg font-medium transition whitespace-nowrap ${
                   viewMode === 'preview' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
@@ -2427,61 +2438,74 @@ Always include: one to fill client details, one to audit compliance, one templat
             </div>
           )}
 
+          {/* AI Drafting Studio (moved cleanly inside header — no overlap) */}
+          <button
+            type="button"
+            onClick={() => setIsAIDraftingStudioOpen(true)}
+            className="shrink-0 min-h-[38px] flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold shadow-sm whitespace-nowrap transition"
+            title="Open AI Legal Drafting Studio"
+            aria-label="Open AI Legal Drafting Studio"
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">AI Draft</span>
+          </button>
+
           {/* Quick AI Extract Notes */}
           <button
+            type="button"
             onClick={() => setIsNotesModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-600/20 dark:hover:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm"
+            className="shrink-0 min-h-[38px] flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-600/20 dark:hover:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 rounded-xl text-xs font-medium transition shadow-sm whitespace-nowrap"
             title="Paste client notes to auto-populate draft"
+            aria-label="Extract Notes"
           >
-            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span className="hidden sm:inline">Extract Notes</span>
+            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="hidden lg:inline">Extract Notes</span>
           </button>
 
           {/* Quick AI Family Tree (वंशावळ / वंशावृक्ष) */}
           <button
+            type="button"
             onClick={() => setIsFamilyTreeModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-600/20 dark:hover:bg-emerald-600/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm"
+            className="shrink-0 min-h-[38px] flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-600/20 dark:hover:bg-emerald-600/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50 rounded-xl text-xs font-medium transition shadow-sm whitespace-nowrap"
             title="Generate Court Family Tree / Pedigree (वंशावृक्ष / वंशावळ)"
+            aria-label="Family Tree"
           >
-            <GitFork className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span className="hidden sm:inline">वंशावळ (Family Tree)</span>
+            <GitFork className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="hidden lg:inline">वंशावळ</span>
           </button>
 
           {/* Export Word (.docx) */}
           <button
+            type="button"
             onClick={handleExportDocx}
             disabled={isExporting}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs sm:text-sm font-medium transition shadow-lg shadow-indigo-600/20 disabled:opacity-50"
+            className="shrink-0 min-h-[38px] flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-medium transition shadow-lg shadow-indigo-600/20 disabled:opacity-50 whitespace-nowrap"
             title="Download court-formatted Word document (.docx)"
+            aria-label="Export Word .docx"
           >
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">Export .docx</span>
+            <Download className="w-4 h-4 shrink-0" />
+            <span className="hidden lg:inline">Export .docx</span>
           </button>
 
           {/* Print / PDF */}
           <button
+            type="button"
             onClick={handlePrint}
-            className="p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
+            className="shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
             title="Print or Save as PDF"
+            aria-label="Print or Save as PDF"
           >
             <Printer className="w-4 h-4" />
-          </button>
-
-          {/* Template Manager */}
-          <button
-            onClick={() => setIsTemplateManagerOpen(true)}
-            className="p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
-            title="Manage, Create, Edit & Delete Legal Templates"
-          >
-            <FolderEdit className="w-4 h-4" />
           </button>
 
           {/* Theme Mode Switcher */}
           {onToggleTheme && (
             <button
+              type="button"
               onClick={onToggleTheme}
-              className="p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
+              className="shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-400" />
@@ -2494,45 +2518,62 @@ Always include: one to fill client details, one to audit compliance, one templat
           {/* Reference PDF Quick View (if template has attached reference PDF) */}
           {activeTemplate?.referencePdf && (
             <button
+              type="button"
               onClick={() => window.open(`/api/templates/${activeTemplate.id}/pdf`, '_blank')}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 transition"
+              className="shrink-0 min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 transition whitespace-nowrap"
               title={`View reference court PDF: ${activeTemplate.referencePdf.fileName}`}
             >
-              <FileText className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-              <span className="hidden lg:inline truncate max-w-[140px]">{activeTemplate.referencePdf.fileName}</span>
-              <span className="lg:hidden">PDF</span>
+              <FileText className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span className="hidden xl:inline truncate max-w-[140px]">{activeTemplate.referencePdf.fileName}</span>
+              <span className="xl:hidden">PDF</span>
             </button>
           )}
 
           {/* Toggle Legal AI Copilot Chatbot */}
           <button
+            type="button"
             onClick={() => {
               const btn = document.querySelector('.copilotKitButton') as HTMLButtonElement;
               if (btn) btn.click();
               else if (onTogglePinCopilot) onTogglePinCopilot();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 transition"
+            className="shrink-0 min-h-[38px] flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 text-xs font-semibold rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 transition whitespace-nowrap"
             title="Toggle Legal AI Copilot Chatbot"
+            aria-label="Toggle Legal AI Copilot"
           >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span className="hidden sm:inline">AI Copilot</span>
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="hidden lg:inline">AI Copilot</span>
           </button>
 
           {/* Settings */}
           <button
+            type="button"
             onClick={() => setIsSettingsOpen(true)}
-            className="p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
+            className="shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 transition"
             title="Configure Gemini API Key & Firm Profile"
+            aria-label="Settings"
           >
             <Settings className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* Samrat Legal Pleading Navigation Bar: 1. घटनाक्रम (Prompt) | 2. फॉर्म संपादन (Editor) | 3. कोर्ट दस्तऐवज (A4 View) | स्प्लिट व्ह्यू (Split View) */}
+      {/* Samrat Legal Pleading Navigation Bar: Desktop only (mobile/tablet uses the single touch-friendly bar below) */}
+      {effectiveDevice === 'desktop' && (
       <div className="no-print border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/95 dark:bg-slate-950/80 backdrop-blur-md px-3 sm:px-6 py-1.5 z-30 shrink-0">
         <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto scrollbar-none flex-nowrap shadow-xs">
+            <button
+              type="button"
+              onClick={() => setIsTemplateManagerOpen(true)}
+              className="shrink-0 flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[34px] whitespace-nowrap cursor-pointer border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 hover:text-slate-900 hover:bg-slate-200 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-700"
+              title="Manage, Create, Edit & Delete Legal Templates"
+              aria-label="Manage, Create, Edit & Delete Legal Templates"
+            >
+              <FolderEdit className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Manage / Edit</span>
+            </button>
+
             <button
               onClick={() => {
                 setViewMode('split');
@@ -2604,78 +2645,96 @@ Always include: one to fill client details, one to audit compliance, one templat
           </div>
         </div>
       </div>
+      )}
 
       {/* Touch-optimized Segmented Navigation Bar for Tablet & Mobile Modes */}
       {(effectiveDevice === 'tablet' || effectiveDevice === 'mobile') && (
-        <div className="no-print bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between shrink-0 z-20 gap-2">
-          <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl w-full max-w-md border border-slate-700">
+        <div className="no-print bg-slate-900 border-b border-slate-800 px-2.5 sm:px-3 py-2 flex items-center justify-between shrink-0 z-20 gap-2">
+          <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl flex-1 min-w-0 max-w-xl border border-slate-700 overflow-x-auto scrollbar-none flex-nowrap">
             <button
+              type="button"
+              onClick={() => setIsTemplateManagerOpen(true)}
+              className="shrink-0 py-2 px-2.5 sm:px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[42px] border border-slate-600 bg-slate-700/80 text-slate-100 hover:bg-slate-600 cursor-pointer"
+              title="Manage, Create, Edit & Delete Legal Templates"
+              aria-label="Manage, Create, Edit & Delete Legal Templates"
+            >
+              <FolderEdit className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">Templates</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setTabletTab('form');
                 setActiveLeftTab('prompt');
               }}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[40px] ${
+              className={`shrink-0 sm:flex-1 py-2 px-2.5 sm:px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[42px] whitespace-nowrap ${
                 tabletTab === 'form' && activeLeftTab === 'prompt'
                   ? 'bg-amber-600 text-white shadow-md'
                   : 'text-slate-300 hover:text-white hover:bg-slate-700'
               }`}
             >
-              <Edit3 className="w-4 h-4" />
+              <Edit3 className="w-4 h-4 shrink-0" />
               <span>१. घटनाक्रम</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setTabletTab('form');
                 setActiveLeftTab('form');
               }}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[40px] ${
+              className={`shrink-0 sm:flex-1 py-2 px-2.5 sm:px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[42px] whitespace-nowrap ${
                 tabletTab === 'form' && activeLeftTab === 'form'
                   ? 'bg-indigo-600 text-white shadow-md'
                   : 'text-slate-300 hover:text-white hover:bg-slate-700'
               }`}
             >
-              <Sliders className="w-4 h-4" />
-              <span>२. फॉर्म संपादन</span>
+              <Sliders className="w-4 h-4 shrink-0" />
+              <span>२. फॉर्म</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setTabletTab('canvas')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[40px] ${
+              className={`shrink-0 sm:flex-1 py-2 px-2.5 sm:px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition min-h-[42px] whitespace-nowrap ${
                 tabletTab === 'canvas'
                   ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-300 hover:text-white hover:bg-slate-700'
               }`}
             >
-              <FileText className="w-4 h-4" />
+              <FileText className="w-4 h-4 shrink-0" />
               <span>३. दस्तऐवज</span>
             </button>
           </div>
 
           <button
+            type="button"
             onClick={() => setIsTabletDrawerOpen(true)}
-            className="px-3.5 py-2 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/80 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow min-h-[40px] shrink-0 cursor-pointer"
+            className="px-2.5 sm:px-3.5 py-2 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/80 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow min-h-[42px] shrink-0 cursor-pointer"
             title="Open Slide-Over Client Form Drawer"
+            aria-label="Open Slide-Over Client Form Drawer"
           >
-            <PanelLeft className="w-4 h-4 text-indigo-400" />
-            <span className="hidden sm:inline">Form Drawer</span>
+            <PanelLeft className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span className="hidden sm:inline whitespace-nowrap">Form Drawer</span>
           </button>
         </div>
       )}
 
       {/* Main Drafting Workspace Layout */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-w-0">
         {/* Left Column: Client & Case Facts Wizard */}
         {((effectiveDevice === 'desktop' && (viewMode === 'split' || viewMode === 'form')) ||
           ((effectiveDevice === 'tablet' || effectiveDevice === 'mobile') && tabletTab === 'form')) && (
           <div
             style={effectiveDevice === 'desktop' && viewMode === 'split' ? { width: `${formPaneWidth}px` } : undefined}
-            className={`no-print border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-y-auto ${
+            className={`no-print border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-y-auto min-w-0 ${
               effectiveDevice !== 'desktop' || viewMode === 'form' ? 'w-full max-w-4xl mx-auto' : 'shrink-0'
             }`}
           >
-            <div className="p-4 sm:p-5 space-y-4">
-              {/* Left Column Sub-Tab Switcher: 1. मूळ मजकूर (Prompt) | 2. फॉर्म संपादन (Editor) */}
+            <div className="p-3 sm:p-5 space-y-4">
+              {/* Left Column Sub-Tab Switcher: Desktop only (mobile/tablet uses top segmented bar) */}
+              {effectiveDevice === 'desktop' && (
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <div className="flex items-center gap-2 overflow-x-auto scrollbar-none flex-nowrap">
                   <button
@@ -2704,6 +2763,7 @@ Always include: one to fill client details, one to audit compliance, one templat
                   </button>
                 </div>
               </div>
+              )}
 
               {/* TAB 1: NARRATIVE QUESTIONNAIRE PROMPT (Samrat Legal style) */}
               {activeLeftTab === 'prompt' && (
@@ -3027,13 +3087,13 @@ Always include: one to fill client details, one to audit compliance, one templat
           ((effectiveDevice === 'tablet' || effectiveDevice === 'mobile') && tabletTab === 'canvas')) && (
           <div className="flex-1 flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden relative">
             {/* Document Action Toolbar */}
-            <div className="no-print border-b border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/60 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px] sm:max-w-none">
+            <div className="no-print border-b border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/60 px-2.5 sm:px-4 py-2 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 shrink-0 min-w-0">
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-none flex-nowrap lg:flex-wrap lg:overflow-visible min-w-0">
+                <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[160px] sm:max-w-[260px] lg:max-w-none shrink-0">
                   {activeTemplate?.title || documentTitle}
                 </span>
-                <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hidden sm:inline border border-slate-200 dark:border-slate-700">
+                <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hidden sm:inline border border-slate-200 dark:border-slate-700 shrink-0 whitespace-nowrap">
                   {documentBody.length} chars
                 </span>
 
@@ -3269,7 +3329,7 @@ Always include: one to fill client details, one to audit compliance, one templat
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap lg:flex-wrap lg:overflow-visible min-w-0">
                 {/* Visual Rich Text Formatting Controls */}
                 {docEditorMode === 'visual' && (
                   <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-300 dark:border-slate-700/80 mr-2">
@@ -3614,18 +3674,20 @@ Always include: one to fill client details, one to audit compliance, one templat
             {/* Document Content View */}
             <div
               ref={documentCanvasContainerRef}
-              className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col items-center bg-slate-200/80 dark:bg-slate-950/70"
+              className="flex-1 overflow-y-auto overflow-x-auto p-2 sm:p-4 md:p-8 flex flex-col items-center bg-slate-200/80 dark:bg-slate-950/70"
             >
               <div
                 style={{
-                  transform: isFitToMobile ? 'scale(0.85)' : zoomLevel !== 100 ? `scale(${zoomLevel / 100})` : 'none',
+                  transform: effectiveDevice === 'desktop'
+                    ? (isFitToMobile ? 'scale(0.85)' : zoomLevel !== 100 ? `scale(${zoomLevel / 100})` : 'none')
+                    : (isFitToMobile ? 'none' : zoomLevel !== 100 ? `scale(${zoomLevel / 100})` : 'none'),
                   transformOrigin: 'top center',
                   ['--court-doc-font-size' as any]: `${courtDocFontSize}pt`,
                   fontSize: `${courtDocFontSize}pt`,
                   filter: !isColorMode ? 'grayscale(100%)' : 'none',
                   maxWidth: isFitToMobile ? '100%' : '850px'
                 }}
-                className={`w-full max-w-3xl document-page paper-${paperSize} rounded-xl border border-slate-300/40 relative h-auto bg-white text-slate-900 font-marathi mb-16 shadow-2xl shrink-0 transition-transform duration-150`}
+                className={`w-full max-w-3xl document-page paper-${paperSize} rounded-xl border border-slate-300/40 relative h-auto bg-white text-slate-900 font-marathi mb-12 sm:mb-16 shadow-2xl shrink-0 transition-transform duration-150`}
               >
                 {/* Dynamic Natural Page Break Indicators (simple dashed line) */}
                 {docEditorMode === 'visual' && naturalPageBreaks.map((nb, idx) => (

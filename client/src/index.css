@@ -205,6 +205,15 @@ div[class*="copilotKit"] * {
   transition: min-height 0.15s ease;
 }
 
+/* Hide scrollbars on sleek horizontal-scroll toolbars */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Paper Size: Legal (8.5" x 14.0") — 1344px at 96dpi */
 .document-page.paper-legal,
 .document-page:not(.paper-a4) {
@@ -214,6 +223,25 @@ div[class*="copilotKit"] * {
 /* Paper Size: A4 (8.27" x 11.69") — 1122px at 96dpi */
 .document-page.paper-a4 {
   min-height: 1122px;
+}
+
+/* Responsive on-screen margins for tablet and mobile (print & desktop retain exact court margins) */
+@media screen and (max-width: 1023px) {
+  .document-page {
+    padding: 32px 28px;
+    min-height: 600px !important;
+  }
+  .document-page::before {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 639px) {
+  .document-page {
+    padding: 20px 16px;
+    min-height: 480px !important;
+    border-radius: 0.75rem;
+  }
 }
 
 /* ============================================================
