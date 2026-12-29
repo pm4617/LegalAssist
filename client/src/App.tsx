@@ -22,9 +22,12 @@ export default function App() {
   });
 
   // Resizable Right Side Copilot Pane State
+  const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [copilotWidth, setCopilotWidth] = useState<number>(() => {
     const saved = localStorage.getItem('juris_copilot_width');
-    return saved ? Number(saved) : 450;
+    const parsed = saved ? Number(saved) : 450;
+    const maxWidth = typeof window !== 'undefined' ? Math.floor(window.innerWidth * 0.85) : 900;
+    return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 320), Math.max(320, maxWidth)) : 450;
   });
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -233,18 +236,21 @@ export default function App() {
       properties={{ apiKey }}
     >
       <div className={`relative ${isCopilotPinned ? 'copilot-pinned-mode' : ''}`}>
-        {/* Draggable Resize Handle for Copilot Right Side Pane */}
-        <div
-          onMouseDown={handleMouseDownResize}
-          className="no-print fixed top-0 bottom-0 z-50 w-3 cursor-col-resize hover:bg-indigo-500/40 transition-colors group flex items-center justify-center"
-          style={{ right: `${copilotWidth - 6}px` }}
-          title="Drag left/right to adjust Legal AI Copilot pane width"
-        >
-          <div className="w-1 h-12 rounded-full bg-slate-600/80 group-hover:bg-indigo-300 group-active:bg-indigo-400 shadow-sm" />
-        </div>
+        {/* Draggable Resize Handle for Copilot Right Side Pane (only shown while sidebar is open) */}
+        {isCopilotOpen && (
+          <div
+            onMouseDown={handleMouseDownResize}
+            className="no-print fixed top-0 bottom-0 z-50 w-3 cursor-col-resize hover:bg-indigo-500/40 transition-colors group flex items-center justify-center"
+            style={{ right: `${copilotWidth - 6}px` }}
+            title="Drag left/right to adjust Legal AI Copilot pane width"
+          >
+            <div className="w-1 h-12 rounded-full bg-slate-600/80 group-hover:bg-indigo-300 group-active:bg-indigo-400 shadow-sm" />
+          </div>
+        )}
 
         <CopilotSidebar
           defaultOpen={false}
+          onSetOpen={setIsCopilotOpen}
           clickOutsideToClose={!isCopilotPinned}
           labels={{
             title: '🏛️ Legal AI Copilot',
