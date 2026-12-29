@@ -83,6 +83,7 @@ export default function App() {
         overflow: visible !important;
       }
       /* Hide CopilotKit DevConsole / Inspector icons and overlay buttons */
+      .copilotKitButton,
       .copilotKitDevConsole,
       .copilotKitInspector,
       .copilotKitDevConsoleButton,
