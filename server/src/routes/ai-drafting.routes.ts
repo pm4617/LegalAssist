@@ -7,6 +7,7 @@ import { requireSupabaseUser } from '../middleware/require-supabase-user.js';
 import { exportService } from '../services/export.service.js';
 import { familyTreeService } from '../services/family-tree.service.js';
 import { deletePrivateDocument, getPrivateDocument, listDocumentAuditEvents, listDocumentVersions, listPrivateDocuments, logDocumentEvent, savePrivateDocument } from '../services/ai-draft-store.service.js';
+import { computeTableColumnLayout } from '../utils/table-widths.js';
 
 const router = Router();
 const MODEL = process.env.GEMINI_DRAFT_MODEL || 'gemini-3.5-flash-lite';
@@ -746,6 +747,7 @@ type DirectDocxBlock = {
   rows?: unknown[];
   headerRow?: boolean;
   border?: boolean;
+  columnWidths?: number[];
 };
 
 function escapeDocxHtml(value: string): string {
@@ -818,9 +820,33 @@ function directDocxRuns(block: DirectDocxBlock): string {
 function renderDirectDocxTable(block: DirectDocxBlock): string {
   if (!Array.isArray(block.rows)) return '';
   const border = block.border !== false;
+  const normalizedRows: string[][] = block.rows.map((entry) => {
+    const rawCells = Array.isArray(entry)
+      ? entry
+      : entry && typeof entry === 'object' && Array.isArray((entry as any).cells)
+        ? (entry as any).cells
+        : [];
+    return rawCells.map((cell: unknown) => {
+      const cellObject = cell && typeof cell === 'object' ? cell as DirectDocxBlock : null;
+      return typeof cell === 'string'
+        ? cell
+        : cellObject
+          ? String(cellObject.text ?? cellObject.content ?? '')
+          : '';
+    });
+  });
+
+  const layout = border ? computeTableColumnLayout(normalizedRows, block.columnWidths) : null;
+  const colWidths = layout && layout.percentages.length > 0 ? layout.percentages : null;
+  const serialCols = layout?.serialCols || [];
+
   const tableStyle = border
-    ? 'width:100%;border-collapse:collapse'
+    ? `width:100%;border-collapse:collapse${colWidths ? ';table-layout:fixed' : ''}`
     : 'width:100%;border-collapse:collapse;border:none';
+  const colgroup = colWidths
+    ? `<colgroup>${colWidths.map((pct) => `<col style="width:${pct}%">`).join('')}</colgroup>`
+    : '';
+
   const rows = block.rows.map((entry, rowIndex) => {
     const rawCells = Array.isArray(entry)
       ? entry
@@ -828,15 +854,17 @@ function renderDirectDocxTable(block: DirectDocxBlock): string {
         ? (entry as any).cells
         : [];
     const cellTag = block.headerRow && rowIndex === 0 ? 'th' : 'td';
-    const cells = rawCells.map((cell: unknown) => {
+    const cells = rawCells.map((cell: unknown, colIndex: number) => {
       const cellObject = cell && typeof cell === 'object' ? cell as DirectDocxBlock : null;
       const value = typeof cell === 'string'
         ? cell
         : cellObject
           ? String(cellObject.text ?? cellObject.content ?? '')
           : '';
+      const widthStyle = colWidths && colWidths[colIndex] !== undefined ? `;width:${colWidths[colIndex]}%` : '';
+      const alignStyle = serialCols[colIndex] ? ';text-align:center' : '';
       const cellStyles = border
-        ? 'border:1px solid #000;padding:4pt;vertical-align:top'
+        ? `border:1px solid #000;padding:4pt;vertical-align:top${widthStyle}${alignStyle}`
         : 'border:none;padding:4pt;vertical-align:top';
       const cellStyle = cellObject
         ? `${cellStyles}${cellObject.bold ? ';font-weight:bold' : ''}${cellObject.italic ? ';font-style:italic' : ''}${cellObject.underline ? ';text-decoration:underline' : ''}${Number.isFinite(cellObject.fontSizePt) && cellObject.fontSizePt! > 0 ? `;font-size:${cellObject.fontSizePt}pt` : ''}${cellObject.fontFamily ? `;font-family:${escapeDocxHtml(cellObject.fontFamily)}` : ''}`
@@ -845,7 +873,7 @@ function renderDirectDocxTable(block: DirectDocxBlock): string {
     }).join('');
     return `<tr>${cells}</tr>`;
   }).join('');
-  return `<table style="${tableStyle}">${rows}</table>`;
+  return `<table style="${tableStyle}">${colgroup}${rows}</table>`;
 }
 
 function renderDirectDocxBlocks(blocks: unknown[]): string {
@@ -1185,7 +1213,10 @@ While generating the DOCX:
   marginTopPt, marginBottomPt and indentPt.
 - For tables, use type "table" with rows. Each row is an array of cell
   strings or {"text":"...","bold":true,"fontSizePt":10}. Set headerRow and
-  border to match the template.
+  border to match the template. Optionally set "columnWidths" as integer
+  percentages summing to 100, keeping serial-number columns (e.g. अ.क्र /
+  Sr. No.) narrow (8-10%, enough for up to 4 digits) and giving wider columns
+  proportional space.
 - Use page_break to preserve template page boundaries. Do not place the
   entire document in a single paragraph or table.
 
@@ -1194,7 +1225,7 @@ Return a JSON object only. Use this machine-readable structure:
   "draft": {
     "blocks": [
       {"type":"title|heading|subheading|paragraph|numbered|sub_numbered|prayer|page_break","text":"...","align":"left|center|right|justify","fontSizePt":12,"fontFamily":"Times New Roman","bold":false,"italic":false,"underline":false,"lineHeightPt":15,"marginTopPt":0,"marginBottomPt":6,"indentPt":0},
-      {"type":"table","rows":[["Column 1","Column 2"],["Value 1","Value 2"]],"headerRow":true,"border":true}
+      {"type":"table","rows":[["अ.क्र","नाव","वय"],["१","...","..."]],"columnWidths":[10,60,30],"headerRow":true,"border":true}
     ]
   },
   "missingInformation": [],

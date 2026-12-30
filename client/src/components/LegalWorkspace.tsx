@@ -2794,6 +2794,52 @@ Always include: one to fill client details, one to audit compliance, one templat
               {/* TAB 1: NARRATIVE QUESTIONNAIRE PROMPT (Samrat Legal style) */}
               {activeLeftTab === 'prompt' && (
                 <div className="flex flex-col gap-3.5 bg-white border border-slate-200 shadow-sm dark:bg-slate-900/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+                  {/* Multi-Draft Session Controls (moved from 2. Forms tab) */}
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <span>Document Drafts ({currentTemplateDrafts.length})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsNewDraftModalOpen(true)}
+                        className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow transition cursor-pointer min-h-[34px]"
+                        title="Create a new document draft from this template"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>New Document</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={activeDraftId}
+                        onChange={(e) => switchDraft(e.target.value)}
+                        aria-label="Select document draft"
+                        className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-200 text-xs rounded-xl py-2 px-2.5 focus:outline-none focus:border-indigo-500 font-medium truncate cursor-pointer font-marathi min-h-[38px]"
+                      >
+                        {currentTemplateDrafts.map((d, index) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name || `Draft #${index + 1}`}
+                          </option>
+                        ))}
+                      </select>
+
+                      {currentTemplateDrafts.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDraft(activeDraftId)}
+                          className="p-2 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-xl transition cursor-pointer shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center"
+                          title="Delete current document draft"
+                          aria-label="Delete current document draft"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   {promptSuccessMsg && (
                     <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700/80 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -3015,49 +3061,6 @@ Always include: one to fill client details, one to audit compliance, one templat
                     <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
                       {activeTemplate?.description}
                     </p>
-
-                    {/* Multi-Draft Session Controls */}
-                    <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700/60 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-1">
-                          <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                          Document Drafts ({currentTemplateDrafts.length})
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setIsNewDraftModalOpen(true)}
-                          className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow transition cursor-pointer"
-                          title="Create a new document draft from this template"
-                        >
-                          <PlusCircle className="w-3.5 h-3.5" /> + New Document
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <select
-                          value={activeDraftId}
-                          onChange={(e) => switchDraft(e.target.value)}
-                          className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-200 text-xs rounded-xl py-1.5 px-2.5 focus:outline-none focus:border-indigo-500 font-medium truncate cursor-pointer font-marathi"
-                        >
-                          {currentTemplateDrafts.map((d, index) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name || `Draft #${index + 1}`}
-                            </option>
-                          ))}
-                        </select>
-
-                        {currentTemplateDrafts.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDraft(activeDraftId)}
-                            className="p-1.5 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-300 dark:border-slate-700/80 rounded-xl transition cursor-pointer"
-                            title="Delete current document draft"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   </div>
 
                   {/* Form Input Groups */}

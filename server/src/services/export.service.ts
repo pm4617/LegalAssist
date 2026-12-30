@@ -6,9 +6,10 @@ import { pathToFileURL } from 'url';
 import PDFDocument from 'pdfkit';
 import {
   Document, Paragraph, TextRun, AlignmentType, LineRuleType, Packer, PageBreak,
-  Table, TableRow, TableCell, BorderStyle, WidthType, VerticalAlign,
+  Table, TableRow, TableCell, BorderStyle, WidthType, VerticalAlign, TableLayoutType,
 } from 'docx';
 import { getEmbeddedDevanagariRegular, getEmbeddedDevanagariBold } from '../assets/fonts/embedded-fonts.js';
+import { computeTableColumnLayout, distributeTotalWidth, extractExplicitHtmlColumnWidths } from '../utils/table-widths.js';
 
 export interface PdfExportOptions {
   title: string;
@@ -739,21 +740,52 @@ function extractRichTableRows(
   return rows;
 }
 
-function parseTableToDocx(tableHtml: string, defaultFont: string, defaultFontSize: number): Table {
+function parseTableToDocx(
+  tableHtml: string,
+  defaultFont: string,
+  defaultFontSize: number,
+  usableWidthTwips = 8306,
+): Table {
   // Detect whether this table should have visible borders
   const tableOpenTagMatch = /^(<table[^>]*>)/i.exec(tableHtml.trim());
   const tableOpenTag = tableOpenTagMatch ? tableOpenTagMatch[1] : '';
   const noBorders = isTableBorderless(tableOpenTag);
   const parsedRows = extractRichTableRows(tableHtml, defaultFont, defaultFontSize / 2);
+
+  // Compute proportional fixed column widths for bordered tables so serial-number
+  // columns (e.g. अ.क्र / Sr. No.) stay compact and content columns don't wrap awkwardly.
+  const hasSpans = parsedRows.some((pr) => pr.cells.some((c) => c.colspan > 1));
+  const numCols = parsedRows.reduce((max, pr) => {
+    const rowCols = pr.cells.reduce((sum, c) => sum + Math.max(1, c.colspan || 1), 0);
+    return Math.max(max, rowCols);
+  }, 0);
+
+  let columnWidthsTwips: number[] | undefined;
+  let serialCols: boolean[] = [];
+  if (!noBorders && numCols > 0 && !hasSpans) {
+    const textRows = parsedRows.map((pr) => pr.cells.map((c) => c.plainText));
+    const explicit = extractExplicitHtmlColumnWidths(tableHtml, numCols);
+    const layout = computeTableColumnLayout(textRows, explicit);
+    serialCols = layout.serialCols;
+    const distributed = distributeTotalWidth(layout.percentages, usableWidthTwips);
+    if (distributed.length === numCols) {
+      columnWidthsTwips = distributed;
+    }
+  }
+
   const rows: TableRow[] = [];
 
   for (const pr of parsedRows) {
     const cells: TableCell[] = [];
+    let colCursor = 0;
     for (const c of pr.cells) {
+      const span = Math.max(1, c.colspan || 1);
+      const isSerialCol = !noBorders && span === 1 && serialCols[colCursor] === true;
       const cellAlignment =
         c.align === 'center' ? AlignmentType.CENTER :
         c.align === 'right'  ? AlignmentType.RIGHT  :
         c.align === 'justify' ? AlignmentType.JUSTIFIED :
+        isSerialCol ? AlignmentType.CENTER :
         AlignmentType.LEFT;
 
       const cellRuns = c.runs.length > 0
@@ -773,7 +805,12 @@ function parseTableToDocx(tableHtml: string, defaultFont: string, defaultFontSiz
       const cellBorder  = noBorders ? nilBorder : solidBorder;
       const topBorder = noBorders && c.hasTopBorder ? solidBorder : cellBorder;
 
+      const cellWidthTwips = columnWidthsTwips
+        ? columnWidthsTwips.slice(colCursor, colCursor + span).reduce((sum, w) => sum + w, 0)
+        : undefined;
+
       cells.push(new TableCell({
+        width: cellWidthTwips ? { size: cellWidthTwips, type: WidthType.DXA } : undefined,
         columnSpan: c.colspan > 1 ? c.colspan : undefined,
         rowSpan: c.rowspan > 1 ? c.rowspan : undefined,
         verticalAlign: VerticalAlign.CENTER,
@@ -790,6 +827,8 @@ function parseTableToDocx(tableHtml: string, defaultFont: string, defaultFontSiz
           }),
         ],
       }));
+
+      colCursor += span;
     }
 
     if (cells.length > 0) {
@@ -798,7 +837,11 @@ function parseTableToDocx(tableHtml: string, defaultFont: string, defaultFontSiz
   }
 
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: columnWidthsTwips
+      ? { size: usableWidthTwips, type: WidthType.DXA }
+      : { size: 100, type: WidthType.PERCENTAGE },
+    layout: columnWidthsTwips ? TableLayoutType.FIXED : undefined,
+    columnWidths: columnWidthsTwips,
     rows,
   });
 }
@@ -815,6 +858,7 @@ export class ExportService {
       paperSize === 'a4'
         ? { width: 11906, height: 16838 } // A4: 210mm x 297mm
         : { width: 12240, height: 20160 }; // Legal: 8.5" x 14.0"
+    const usableWidthTwips = pageSize.width - 2160 - 1440; // Left 1.5in binding + Right 1.0in
 
     const sanitizedContent = sanitizeAndMarkupHtml(unescapeHtml(content || ''));
     const blocks = extractBlocks(sanitizedContent);
@@ -828,7 +872,7 @@ export class ExportService {
 
       if (block.isTable) {
         try {
-          const table = parseTableToDocx(block.tableHtml, defaultFont, defaultFontSize);
+          const table = parseTableToDocx(block.tableHtml, defaultFont, defaultFontSize, usableWidthTwips);
           children.push(table);
           children.push(new Paragraph({
             spacing: { before: 0, after: 60, line: defaultLineSpacing, lineRule: LineRuleType.AUTO },
@@ -1227,23 +1271,16 @@ export class ExportService {
 
               // Smart proportional column widths allocation for court tables
               let colWidths: number[] = [];
-              if (numCols === 4) {
-                // Typical court heir / party table: Serial No (40pt), Name (185pt), Age (45pt), Relation (162pt)
-                const w0 = 40;
-                const w2 = 45;
-                const remaining = usableWidth - w0 - w2;
-                const w1 = Math.round(remaining * 0.54);
-                const w3 = remaining - w1;
-                colWidths = [w0, w1, w2, w3];
-              } else if (numCols === 3) {
-                const w0 = 45;
-                const rem = usableWidth - w0;
-                const w1 = Math.round(rem * 0.58);
-                colWidths = [w0, w1, rem - w1];
-              } else if (numCols === 2) {
-                const w0 = Math.round(usableWidth * 0.35);
-                colWidths = [w0, usableWidth - w0];
-              } else {
+              let serialCols: boolean[] = [];
+              const hasSpans = parsedRows.some((r) => r.cells.some((c) => c.colspan > 1));
+              if (!noBorders && !hasSpans) {
+                const textRows = parsedRows.map((r) => r.cells.map((c) => c.plainText));
+                const explicit = extractExplicitHtmlColumnWidths(block.tableHtml, numCols);
+                const layout = computeTableColumnLayout(textRows, explicit);
+                serialCols = layout.serialCols;
+                colWidths = distributeTotalWidth(layout.percentages, usableWidth);
+              }
+              if (colWidths.length !== numCols) {
                 const defaultCol = usableWidth / numCols;
                 colWidths = Array(numCols).fill(defaultCol);
               }
@@ -1284,7 +1321,10 @@ export class ExportService {
                 for (let c = 0; c < pRow.cells.length; c++) {
                   const cell = pRow.cells[c];
                   const colW = colWidths[c] || (usableWidth / numCols);
-                  const cellAlign = cell.align || (noBorders || isHeader || c === 0 || (numCols === 4 && c === 2) ? 'center' : 'left');
+                  const isSerialCol = !noBorders && serialCols[c] === true;
+                  const cellAlign = cell.align === 'left' && isSerialCol
+                    ? 'center'
+                    : (cell.align || (noBorders || isHeader || c === 0 ? 'center' : 'left'));
 
                   doc.fillColor('#000000');
                   const cellRuns = cell.runs.filter(cr => (cr.text && cr.text.length > 0) || (cr.break && cr.break > 0));
