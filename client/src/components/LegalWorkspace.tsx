@@ -59,6 +59,8 @@ import {
   ArrowUp,
   ArrowDown,
   GitFork,
+  Cloud,
+  CloudOff,
 } from 'lucide-react';
 import { LegalTemplate, ClientFacts, ComplianceCheckResult, DocumentDraft } from '../types';
 import { SettingsModal } from './SettingsModal';
@@ -66,6 +68,7 @@ import { ClientNotesModal } from './ClientNotesModal';
 import { TemplateManagerModal } from './TemplateManagerModal';
 import { FormWizardModal } from './FormWizardModal';
 import { FamilyTreeModal } from './FamilyTreeModal';
+import { AccountAuthModal } from './AccountAuthModal';
 import { convertToDevanagari } from '../utils/transliterate';
 import {
   formatToDDMMYYYY,
@@ -875,11 +878,25 @@ advocate. You do not give final legal opinions or predict outcomes.
   });
 
   // Multi-Document Draft Manager State
-  const isPrivateDraftSession = Boolean(sessionStorage.getItem('legalassist_user_id'));
+  const [isPrivateDraftSession, setIsPrivateDraftSession] = useState<boolean>(() =>
+    Boolean(sessionStorage.getItem('legalassist_access_token') && sessionStorage.getItem('legalassist_user_id'))
+  );
+  const [authEmail, setAuthEmail] = useState<string>(() => sessionStorage.getItem('legalassist_user_email') || '');
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [hasLoadedServerDrafts, setHasLoadedServerDrafts] = useState<boolean>(() =>
+    !Boolean(sessionStorage.getItem('legalassist_access_token') && sessionStorage.getItem('legalassist_user_id'))
+  );
   const LOCAL_STORAGE_DRAFTS_KEY = 'juris_copilot_drafts_v1';
   const privateDraftAuthHeaders = (): Record<string, string> => {
     const token = sessionStorage.getItem('legalassist_access_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+  const clearExpiredAuthSession = () => {
+    sessionStorage.removeItem('legalassist_access_token');
+    sessionStorage.removeItem('legalassist_user_id');
+    sessionStorage.removeItem('legalassist_user_email');
+    window.dispatchEvent(new Event('legalassist-auth-changed'));
+    setPromptErrorMsg('Your Supabase sign-in session expired. Please sign in again to sync drafts.');
   };
   const [drafts, setDrafts] = useState<DocumentDraft[]>(() => {
     try {
@@ -898,11 +915,23 @@ advocate. You do not give final legal opinions or predict outcomes.
 
   const saveDraftToBackend = (draft: DocumentDraft) => {
     if (!sessionStorage.getItem('legalassist_access_token')) return;
+    if (!draft.id || !draft.templateId || !draft.documentBody) return;
     fetch('/api/drafts', {
       method: 'POST',
       headers: new Headers({ 'Content-Type': 'application/json', ...privateDraftAuthHeaders() }),
       body: JSON.stringify(draft),
-    }).catch((e) => console.error('Failed to save draft to backend:', e));
+    })
+      .then(async (res) => {
+        if (res.status === 401) {
+          clearExpiredAuthSession();
+          return;
+        }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setPromptErrorMsg(data?.error || `Failed to save draft to Supabase DB (HTTP ${res.status}).`);
+        }
+      })
+      .catch((e) => console.error('Failed to save draft to backend:', e));
   };
 
   const deleteDraftFromBackend = (id: string) => {
@@ -910,22 +939,34 @@ advocate. You do not give final legal opinions or predict outcomes.
     fetch(`/api/drafts/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: new Headers({ ...privateDraftAuthHeaders() }),
-    }).catch((e) => console.error('Failed to delete draft from backend:', e));
+    })
+      .then((res) => {
+        if (res.status === 401) clearExpiredAuthSession();
+      })
+      .catch((e) => console.error('Failed to delete draft from backend:', e));
   };
 
-  // Sync server & telegram drafts live
+  // Sync server & telegram drafts live (also triggers immediately upon sign-in).
   useEffect(() => {
     const syncServerDrafts = () => {
       if (!sessionStorage.getItem('legalassist_access_token')) return;
       fetch('/api/drafts', { headers: new Headers({ ...privateDraftAuthHeaders() }) })
-        .then((res) => res.json())
-        .then((serverDrafts: DocumentDraft[]) => {
+        .then(async (res) => {
+          if (res.status === 401) {
+            clearExpiredAuthSession();
+            return null;
+          }
+          if (!res.ok) return null;
+          return res.json();
+        })
+        .then((serverDrafts: DocumentDraft[] | null) => {
           if (Array.isArray(serverDrafts) && serverDrafts.length > 0) {
             setDrafts((prev) => {
               const existingMap = new Map(prev.map((d) => [d.id, d]));
               let hasChanges = false;
               serverDrafts.forEach((sd) => {
-                if (!existingMap.has(sd.id)) {
+                const existing = existingMap.get(sd.id);
+                if (!existing || (sd.updatedAt && (!existing.updatedAt || sd.updatedAt > existing.updatedAt))) {
                   existingMap.set(sd.id, sd);
                   hasChanges = true;
                 }
@@ -935,12 +976,21 @@ advocate. You do not give final legal opinions or predict outcomes.
             });
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (sessionStorage.getItem('legalassist_access_token')) {
+            setHasLoadedServerDrafts(true);
+          }
+        });
     };
 
     syncServerDrafts();
     const timer = setInterval(syncServerDrafts, 5000);
-    return () => clearInterval(timer);
+    window.addEventListener('legalassist-auth-changed', syncServerDrafts);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('legalassist-auth-changed', syncServerDrafts);
+    };
   }, []);
 
   // Active Template
@@ -1040,9 +1090,10 @@ advocate. You do not give final legal opinions or predict outcomes.
     }
   };
 
-  // Ensure active draft exists when selected template changes
+  // Ensure active draft exists when selected template changes (or after initial cloud drafts finish loading).
   useEffect(() => {
     if (!selectedTemplateId || templates.length === 0) return;
+    if (isPrivateDraftSession && !hasLoadedServerDrafts) return;
 
     const targetTemplate = templates.find((t) => t.id === selectedTemplateId);
     if (!targetTemplate) return;
@@ -1099,7 +1150,7 @@ advocate. You do not give final legal opinions or predict outcomes.
       const activeForNewTemplate = existingForTemplate.find((d) => d.id === activeDraftId) || existingForTemplate[0];
       switchDraft(activeForNewTemplate.id, targetTemplate);
     }
-  }, [selectedTemplateId, templates]);
+  }, [selectedTemplateId, templates, isPrivateDraftSession, hasLoadedServerDrafts]);
 
   // Switch the browser-side draft cache when Supabase Auth user changes; never mix users' drafts.
   useEffect(() => {
@@ -1107,21 +1158,46 @@ advocate. You do not give final legal opinions or predict outcomes.
       isSwitchingRef.current = true;
       setActiveDraftId('');
       try {
+        const token = sessionStorage.getItem('legalassist_access_token');
         const owner = sessionStorage.getItem('legalassist_user_id');
-        if (owner) {
+        const signedIn = Boolean(token && owner);
+        setIsPrivateDraftSession(signedIn);
+        setAuthEmail(signedIn ? sessionStorage.getItem('legalassist_user_email') || '' : '');
+        if (signedIn) {
           // Private documents are server-backed only; do not cache case contents in localStorage.
+          setHasLoadedServerDrafts(false);
           setDrafts([]);
         } else {
+          setHasLoadedServerDrafts(true);
           const saved = localStorage.getItem('juris_copilot_drafts_v1');
           setDrafts(saved ? JSON.parse(saved) : []);
         }
       } catch {
+        setHasLoadedServerDrafts(true);
         setDrafts([]);
       }
       setTimeout(() => { isSwitchingRef.current = false; }, 100);
     };
     window.addEventListener('legalassist-auth-changed', handleAuthChanged);
     return () => window.removeEventListener('legalassist-auth-changed', handleAuthChanged);
+  }, []);
+
+  // Sync local drafts across tabs/windows in the same browser profile.
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== LOCAL_STORAGE_DRAFTS_KEY) return;
+      if (sessionStorage.getItem('legalassist_user_id')) return;
+      try {
+        const parsed = e.newValue ? JSON.parse(e.newValue) : [];
+        if (Array.isArray(parsed)) {
+          setDrafts(parsed);
+        }
+      } catch {
+        // Ignore malformed storage data.
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   // Persist drafts array in the current user's local cache.
@@ -1131,6 +1207,7 @@ advocate. You do not give final legal opinions or predict outcomes.
       localStorage.setItem(LOCAL_STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
     } catch (e) {
       console.error('Failed to save drafts:', e);
+      setPromptErrorMsg('Could not save draft in browser storage (storage may be full). Please delete old drafts or export DOCX/PDF.');
     }
   }, [drafts, isPrivateDraftSession]);
 
@@ -1213,6 +1290,56 @@ advocate. You do not give final legal opinions or predict outcomes.
         docRichEditorRef.current.innerHTML = generatedHtml;
       }
 
+      // Immediately persist the generated pleading into the active draft (or create one if missing).
+      const promptSnippet = trimmedPrompt.replace(/\s+/g, ' ').slice(0, 32).trim();
+      const nowIso = new Date().toISOString();
+      const targetDraftId = activeDraftId || `draft_${Date.now()}`;
+      const existingDraft = drafts.find((d) => d.id === targetDraftId);
+      const cleanFacts = { ...facts };
+      delete (cleanFacts as any).id;
+      delete (cleanFacts as any).templateId;
+      delete (cleanFacts as any).name;
+      delete (cleanFacts as any).createdAt;
+      delete (cleanFacts as any).updatedAt;
+      delete (cleanFacts as any).template;
+
+      const partyName = getDraftPartyName(cleanFacts, activeTemplate?.fields);
+      const tmplDrafts = drafts.filter((item) => item.templateId === activeTemplate.id);
+      const existingIdx = tmplDrafts.findIndex((item) => item.id === targetDraftId);
+      const draftNumber = existingIdx >= 0 ? existingIdx + 1 : tmplDrafts.length + 1;
+      const baseName = `Draft #${draftNumber}`;
+      const labelDetail = partyName || promptSnippet;
+      const nextName = labelDetail ? `${baseName} (${labelDetail})` : baseName;
+
+      const savedDraft: DocumentDraft = existingDraft
+        ? {
+            ...existingDraft,
+            name: nextName,
+            facts: cleanFacts,
+            documentBody: generatedHtml,
+            updatedAt: nowIso,
+          }
+        : {
+            id: targetDraftId,
+            name: nextName,
+            templateId: activeTemplate.id,
+            facts: cleanFacts,
+            documentBody: generatedHtml,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+
+      if (!activeDraftId) {
+        setActiveDraftId(targetDraftId);
+      }
+      setDrafts((prev) => {
+        const exists = prev.some((d) => d.id === targetDraftId);
+        return exists
+          ? prev.map((d) => (d.id === targetDraftId ? savedDraft : d))
+          : [...prev, savedDraft];
+      });
+      saveDraftToBackend(savedDraft);
+
       setPromptSuccessMsg(`✅ ${activeTemplate.title} मसुदा AI ने यशस्वीरित्या तयार केला!`);
       setTimeout(() => setPromptSuccessMsg(null), 5000);
       if (effectiveDevice !== 'desktop') {
@@ -1229,37 +1356,39 @@ advocate. You do not give final legal opinions or predict outcomes.
   // Auto-sync active draft's facts & documentBody whenever facts or documentBody change
   useEffect(() => {
     if (!activeDraftId || isSwitchingRef.current) return;
-    setDrafts((prev) =>
-      prev.map((d) => {
-        if (d.id === activeDraftId) {
-          const partyName = getDraftPartyName(facts, activeTemplate?.fields);
-          const tmplDrafts = prev.filter((item) => item.templateId === d.templateId);
-          const index = tmplDrafts.findIndex((item) => item.id === d.id);
-          const baseName = `Draft #${index >= 0 ? index + 1 : 1}`;
-          const displayName = partyName ? `${baseName} (${partyName})` : baseName;
+    const existing = drafts.find((d) => d.id === activeDraftId);
+    if (!existing) return;
 
-          const cleanFacts = { ...facts };
-          delete (cleanFacts as any).id;
-          delete (cleanFacts as any).templateId;
-          delete (cleanFacts as any).name;
-          delete (cleanFacts as any).createdAt;
-          delete (cleanFacts as any).updatedAt;
-          delete (cleanFacts as any).template;
+    const partyName = getDraftPartyName(facts, activeTemplate?.fields);
+    const tmplDrafts = drafts.filter((item) => item.templateId === existing.templateId);
+    const index = tmplDrafts.findIndex((item) => item.id === existing.id);
+    const baseName = `Draft #${index >= 0 ? index + 1 : 1}`;
+    const displayName = partyName ? `${baseName} (${partyName})` : existing.name || baseName;
 
-          const updatedDraft: DocumentDraft = {
-            ...d,
-            name: displayName,
-            facts: cleanFacts,
-            documentBody,
-            updatedAt: new Date().toISOString(),
-          };
+    const cleanFacts = { ...facts };
+    delete (cleanFacts as any).id;
+    delete (cleanFacts as any).templateId;
+    delete (cleanFacts as any).name;
+    delete (cleanFacts as any).createdAt;
+    delete (cleanFacts as any).updatedAt;
+    delete (cleanFacts as any).template;
 
-          saveDraftToBackend(updatedDraft);
-          return updatedDraft;
-        }
-        return d;
-      })
-    );
+    const hasChanged =
+      existing.documentBody !== documentBody ||
+      existing.name !== displayName ||
+      JSON.stringify(existing.facts) !== JSON.stringify(cleanFacts);
+    if (!hasChanged) return;
+
+    const updatedDraft: DocumentDraft = {
+      ...existing,
+      name: displayName,
+      facts: cleanFacts,
+      documentBody,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setDrafts((prev) => prev.map((d) => (d.id === activeDraftId ? updatedDraft : d)));
+    saveDraftToBackend(updatedDraft);
   }, [facts, documentBody, activeDraftId, activeTemplate]);
 
   const handleCreateNewDraft = (
@@ -2801,15 +2930,43 @@ Always include: one to fill client details, one to audit compliance, one templat
                         <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                         <span>Document Drafts ({currentTemplateDrafts.length})</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsNewDraftModalOpen(true)}
-                        className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow transition cursor-pointer min-h-[34px]"
-                        title="Create a new document draft from this template"
-                      >
-                        <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>New Document</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setIsAuthModalOpen(true)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 border transition cursor-pointer min-h-[34px] ${
+                            isPrivateDraftSession
+                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-700/70'
+                              : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                          }`}
+                          title={
+                            isPrivateDraftSession
+                              ? `Synced to Supabase DB${authEmail ? ` (${authEmail})` : ''}. Click to manage account.`
+                              : 'Currently saved in this browser only. Sign in to sync drafts in Supabase DB across devices & Incognito.'
+                          }
+                        >
+                          {isPrivateDraftSession ? (
+                            <>
+                              <Cloud className="w-3.5 h-3.5 shrink-0" />
+                              <span>Cloud Synced</span>
+                            </>
+                          ) : (
+                            <>
+                              <CloudOff className="w-3.5 h-3.5 shrink-0" />
+                              <span>Sign in to sync</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsNewDraftModalOpen(true)}
+                          className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow transition cursor-pointer min-h-[34px]"
+                          title="Create a new document draft from this template"
+                        >
+                          <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>New Document</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -4040,6 +4197,13 @@ Always include: one to fill client details, one to audit compliance, one templat
           </div>
         </div>
       )}
+
+      <AccountAuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        isSignedIn={isPrivateDraftSession}
+        userEmail={authEmail}
+      />
     </div>
   );
 };
