@@ -377,7 +377,7 @@ app.post('/api/copilot/generate-from-prompt', async (req, res) => {
       return res.status(400).json({ error: 'templateId is required' });
     }
 
-    const geminiKey = apiKey || (req.headers['x-gemini-api-key'] as string) || process.env.GEMINI_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY?.trim() || apiKey || (req.headers['x-gemini-api-key'] as string);
     const result = await copilotService.generateDraftFromPrompt(promptText, templateId, geminiKey, systemPromptOverride, templateText);
     res.json(result);
   } catch (err: any) {
