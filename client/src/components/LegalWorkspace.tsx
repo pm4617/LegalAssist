@@ -61,6 +61,7 @@ import {
   GitFork,
   Cloud,
   CloudOff,
+  LogIn,
 } from 'lucide-react';
 import { LegalTemplate, ClientFacts, ComplianceCheckResult, DocumentDraft } from '../types';
 import { SettingsModal } from './SettingsModal';
@@ -2459,8 +2460,8 @@ Always include: one to fill client details, one to audit compliance, one templat
       {isAIDraftingStudioOpen && <AIDraftingStudio apiKey={apiKey} onClose={() => setIsAIDraftingStudioOpen(false)} onApply={(content, title) => { setDocumentBody(content); setDocumentTitle(title); setViewMode("preview"); setIsAIDraftingStudioOpen(false); }} />}
       {/* Top Navbar */}
       <header className="no-print min-h-14 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 lg:px-6 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 z-30 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-          <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-600/30 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0 max-w-full">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-600/30 shrink-0">
             <Scale className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
           </div>
           <div className="min-w-0">
@@ -2474,6 +2475,34 @@ Always include: one to fill client details, one to audit compliance, one templat
               Advocate Studio & Intelligent Document Drafter
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsAuthModalOpen(true)}
+            className={`shrink-0 min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer whitespace-nowrap shadow-sm ${
+              isPrivateDraftSession
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/70 dark:text-emerald-300 dark:border-emerald-700/80'
+                : 'bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-500'
+            }`}
+            title={
+              isPrivateDraftSession
+                ? `Signed in${authEmail ? ` as ${authEmail}` : ''} · Drafts synced to Supabase DB`
+                : 'Login to save & sync drafts in Supabase DB across devices & Incognito windows'
+            }
+            aria-label={isPrivateDraftSession ? 'Account and cloud sync settings' : 'Login'}
+          >
+            {isPrivateDraftSession ? (
+              <>
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Synced</span>
+                <span className="hidden sm:inline">Cloud Synced</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span>Login</span>
+              </>
+            )}
+          </button>
         </div>
 
         {/* Center: Template Picker */}
