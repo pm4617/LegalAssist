@@ -92,7 +92,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [transliteratingKey, setTransliteratingKey] = useState<string | null>(null);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
   const [placeholderSearch, setPlaceholderSearch] = useState('');
 
   // Form State
@@ -1128,34 +1128,44 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   };
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm transition-all overflow-hidden ${isMaximized ? 'p-0' : 'p-4'}`}>
-      <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl overflow-hidden transition-all text-slate-900 dark:text-white ${
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm transition-all overflow-hidden ${isMaximized ? 'p-0' : 'p-0 sm:p-4'}`}>
+      <div className={`bg-white dark:bg-slate-900 sm:border border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl overflow-hidden transition-all text-slate-900 dark:text-white ${
         isMaximized
-          ? 'w-screen h-screen max-w-none max-h-none rounded-none border-none'
-          : 'w-full max-w-6xl h-[90vh] rounded-2xl'
+          ? 'w-screen h-[100dvh] max-w-none max-h-none rounded-none border-none'
+          : 'w-full max-w-6xl h-[100dvh] sm:h-[92vh] rounded-none sm:rounded-2xl'
       }`}>
         {/* Header */}
-        <div className="px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-50 dark:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 rounded-xl border border-indigo-200 dark:border-indigo-500/20">
-              <FileText className="w-5 h-5" />
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50 dark:bg-slate-900/50 shrink-0">
+          <div className="flex items-start justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 sm:p-2 bg-indigo-50 dark:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 rounded-xl border border-indigo-200 dark:border-indigo-500/20 shrink-0">
+                <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight flex flex-wrap items-center gap-1.5 leading-tight">
+                  <span className="truncate">{isEditing ? `Edit Template: ${initialTemplate.title}` : 'Create New Legal Template'}</span>
+                  {isMaximized && (
+                    <span className="hidden sm:inline text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-700/60 font-normal shrink-0">
+                      Full Window View
+                    </span>
+                  )}
+                </h2>
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">
+                  {isEditing ? 'Modify template text, statutory rules, and form fields' : 'Design custom legal draft, automated fields, and statutory rules'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                {isEditing ? `Edit Template: ${initialTemplate.title}` : 'Create New Legal Template'}
-                {isMaximized && (
-                  <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-700/60 font-normal">
-                    Full Window View
-                  </span>
-                )}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isEditing ? 'Modify template text, statutory rules, and form fields' : 'Design custom legal draft, automated fields, and statutory rules'}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Template Editor"
+              className="sm:hidden shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap shrink-0">
             <input
               type="file"
               ref={editorFileInputRef}
@@ -1166,28 +1176,31 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
             <button
               type="button"
               onClick={() => editorFileInputRef.current?.click()}
-              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+              className="shrink-0 min-h-[34px] px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               title="Import Template JSON (Automatically creates Form Input Fields)"
             >
-              <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              Import JSON
+              <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>Import</span>
+              <span className="hidden md:inline">JSON</span>
             </button>
             <button
               type="button"
               onClick={handleExportJSON}
-              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+              className="shrink-0 min-h-[34px] px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               title="Export Template JSON file"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              Export JSON
+              <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>Export</span>
+              <span className="hidden md:inline">JSON</span>
             </button>
 
             {/* Maximize / Restore Toggle */}
             <button
               type="button"
               onClick={() => setIsMaximized((prev) => !prev)}
-              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
+              className="hidden sm:flex shrink-0 min-h-[34px] min-w-[34px] items-center justify-center p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
               title={isMaximized ? 'Restore Normal Window' : 'Maximize Full Window'}
+              aria-label={isMaximized ? 'Restore Normal Window' : 'Maximize Full Window'}
             >
               {isMaximized ? <Minimize2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /> : <Maximize2 className="w-4 h-4" />}
             </button>
@@ -1199,8 +1212,9 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                 setIsMaximized(true);
                 setActiveTab('body');
               }}
-              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
+              className="hidden md:flex shrink-0 min-h-[34px] min-w-[34px] items-center justify-center p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
               title="Expand Pop-out Editor (Full Window)"
+              aria-label="Expand Pop-out Editor"
             >
               <ExternalLink className="w-4 h-4" />
             </button>
@@ -1209,7 +1223,8 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
+              aria-label="Close Template Editor"
+              className="hidden sm:flex shrink-0 min-h-[36px] min-w-[36px] items-center justify-center p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1217,52 +1232,58 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="px-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex gap-4 text-xs font-semibold shrink-0">
+        <div className="px-3 sm:px-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex gap-3 sm:gap-4 text-xs font-semibold shrink-0 overflow-x-auto scrollbar-none flex-nowrap">
           <button
+            type="button"
             onClick={() => setActiveTab('basic')}
-            className={`py-3 border-b-2 flex items-center gap-2 transition ${
+            className={`shrink-0 whitespace-nowrap py-2.5 sm:py-3 border-b-2 flex items-center gap-1.5 sm:gap-2 transition ${
               activeTab === 'basic'
                 ? 'border-indigo-600 dark:border-indigo-500 text-indigo-600 dark:text-indigo-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            <Settings className="w-4 h-4" />
-            1. Basic Metadata
+            <Settings className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">1. Basic Metadata</span>
+            <span className="sm:hidden">1. Metadata</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('body')}
-            className={`py-3 border-b-2 flex items-center gap-2 transition ${
+            className={`shrink-0 whitespace-nowrap py-2.5 sm:py-3 border-b-2 flex items-center gap-1.5 sm:gap-2 transition ${
               activeTab === 'body'
                 ? 'border-indigo-600 dark:border-indigo-500 text-indigo-600 dark:text-indigo-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            <Code className="w-4 h-4" />
-            2. Template Draft Body
+            <Code className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">2. Template Draft Body</span>
+            <span className="sm:hidden">2. Draft Body</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('fields')}
-            className={`py-3 border-b-2 flex items-center gap-2 transition ${
+            className={`shrink-0 whitespace-nowrap py-2.5 sm:py-3 border-b-2 flex items-center gap-1.5 sm:gap-2 transition ${
               activeTab === 'fields'
                 ? 'border-indigo-600 dark:border-indigo-500 text-indigo-600 dark:text-indigo-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            3. Client Form Fields ({fields.length})
+            <Layers className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">3. Client Form Fields ({fields.length})</span>
+            <span className="sm:hidden">3. Fields ({fields.length})</span>
           </button>
         </div>
 
         {/* Form Error Banner */}
         {error && (
-          <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-xl text-xs flex items-center gap-2 shrink-0">
+          <div role="alert" className="mx-3 sm:mx-6 mt-2.5 sm:mt-4 p-2.5 sm:p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-xl text-xs flex items-center gap-2 shrink-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+            <span className="min-w-0 break-words">{error}</span>
           </div>
         )}
 
         {/* Modal Body / Tab Contents */}
-        <div className={`p-6 flex-1 min-h-0 ${activeTab === 'body' ? 'flex flex-col overflow-hidden space-y-3' : 'overflow-y-auto space-y-6'}`}>
+        <div className={`p-2.5 sm:p-5 lg:p-6 flex-1 min-h-0 ${activeTab === 'body' ? 'flex flex-col overflow-hidden space-y-2 sm:space-y-3' : 'overflow-y-auto space-y-5 sm:space-y-6'}`}>
           {/* TAB 1: BASIC METADATA */}
           {activeTab === 'basic' && (
             <div className="space-y-5 text-xs">
@@ -1540,31 +1561,31 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
 
           {/* TAB 2: TEMPLATE BODY */}
           {activeTab === 'body' && (
-            <div className="flex-1 flex flex-col space-y-3 text-xs min-h-0">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                    Legal Document Body Text Editor
+            <div className="flex-1 flex flex-col space-y-2 sm:space-y-3 text-xs min-h-0 relative">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className="truncate">Legal Document Body Text Editor</span>
                     {editorMode === 'visual' ? (
-                      <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-700/60 font-semibold flex items-center gap-1">
-                        <Eye className="w-3 h-3" /> Rich Text Visual Mode
+                      <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-700/60 font-semibold inline-flex items-center gap-1 shrink-0">
+                        <Eye className="w-3 h-3" /> Visual
                       </span>
                     ) : (
-                      <span className="text-[10px] bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-700/60 font-semibold flex items-center gap-1">
-                        <Code className="w-3 h-3" /> Code View (Tags Mode)
+                      <span className="text-[10px] bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-700/60 font-semibold inline-flex items-center gap-1 shrink-0">
+                        <Code className="w-3 h-3" /> Code
                       </span>
                     )}
                   </h3>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px]">
+                  <p className="text-slate-500 dark:text-slate-400 text-[11px] hidden sm:block">
                     {editorMode === 'visual'
                       ? 'Format text visually without raw HTML tags. Text alignment and styling display live as formatted.'
                       : 'Edit raw template code and HTML tags directly.'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none flex-nowrap shrink-0">
                   {/* Mode Switcher */}
-                  <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 sm:p-1 rounded-lg border border-slate-200 dark:border-slate-800 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -1573,14 +1594,15 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                         }
                         setEditorMode('visual');
                       }}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition flex items-center gap-1.5 ${
+                      className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition flex items-center gap-1.5 whitespace-nowrap ${
                         editorMode === 'visual'
                           ? 'bg-indigo-600 text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                      Visual Rich Text
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Visual Rich Text</span>
+                      <span className="sm:hidden">Visual</span>
                     </button>
                     <button
                       type="button"
@@ -1590,36 +1612,42 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                         }
                         setEditorMode('code');
                       }}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition flex items-center gap-1.5 ${
+                      className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition flex items-center gap-1.5 whitespace-nowrap ${
                         editorMode === 'code'
                           ? 'bg-indigo-600 text-white shadow-sm'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
-                      <Code className="w-3.5 h-3.5" />
-                      Code View (Tags)
+                      <Code className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Code View (Tags)</span>
+                      <span className="sm:hidden">Code</span>
                     </button>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setIsSidebarOpen((prev) => !prev)}
-                    className="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-medium flex items-center gap-1.5 transition"
+                    className={`shrink-0 min-h-[36px] px-2.5 py-1 border rounded-lg text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap ${
+                      isSidebarOpen
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700'
+                        : 'bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
                   >
-                    <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                    {isSidebarOpen ? 'Hide Sidebar' : 'Show Sidebar'}
+                    <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span className="hidden lg:inline">{isSidebarOpen ? 'Hide Sidebar' : 'Show Sidebar'}</span>
+                    <span className="lg:hidden">{isSidebarOpen ? 'Hide Fields' : `Fields (${allAvailablePlaceholders.length})`}</span>
                   </button>
                 </div>
               </div>
 
               {/* Split View Container */}
-              <div className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden">
+              <div className="flex-1 flex gap-3 min-h-0 h-full overflow-hidden relative">
                 {/* Main Text Editor + MS Word Ribbon Toolbar */}
                 <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
-                  {/* Format Ribbon Toolbar */}
-                  <div className="bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-t-xl p-2 flex flex-wrap items-center gap-1.5 z-10 relative shrink-0">
+                  {/* Format Ribbon Toolbar (single horizontal scroll row on mobile/tablet, wraps on lg+) */}
+                  <div className="bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-t-xl p-1.5 sm:p-2 flex flex-nowrap overflow-x-auto scrollbar-none lg:flex-wrap lg:overflow-visible items-center gap-1.5 z-10 relative shrink-0">
                     {/* Style / Heading Selector */}
-                    <div className="pr-2 border-r border-slate-300 dark:border-slate-800">
+                    <div className="pr-2 border-r border-slate-300 dark:border-slate-800 shrink-0">
                       <select
                         onChange={(e) => {
                           if (e.target.value) {
@@ -1639,7 +1667,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                     </div>
 
                     {/* Font & Style Controls */}
-                    <div className="flex items-center gap-1 px-2 border-r border-slate-300 dark:border-slate-800 flex-wrap">
+                    <div className="flex items-center gap-1 px-2 border-r border-slate-300 dark:border-slate-800 shrink-0 flex-nowrap lg:flex-wrap">
                       {/* Block Style */}
                       <select
                         onChange={(e) => handleExecCommand('formatBlock', e.target.value)}
@@ -2041,7 +2069,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
 
                   {/* Body Editor (Visual Rich Text vs Code View Textarea) */}
                   {editorMode === 'visual' ? (
-                    <div className="w-full flex-1 bg-slate-200/80 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-b-xl rounded-t-none p-4 md:p-6 overflow-y-auto flex flex-col items-center min-h-0">
+                    <div className="w-full flex-1 bg-slate-200/80 dark:bg-slate-950 border border-t-0 border-slate-300 dark:border-slate-800 rounded-b-xl rounded-t-none p-1.5 sm:p-4 md:p-6 overflow-y-auto overflow-x-hidden flex flex-col items-center min-h-0">
                       <div className="w-full max-w-3xl relative shrink-0">
                         <div
                           ref={richEditorRef}
@@ -2087,8 +2115,8 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                               setTemplateText(richEditorRef.current.innerHTML);
                             }
                           }}
-                          className="w-full document-page paper-a4 rounded-xl border border-slate-300/40 relative bg-white text-slate-900 font-marathi text-sm md:text-base leading-relaxed selection:bg-indigo-100 shadow-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 p-0 overflow-visible shrink-0"
-                          style={{ minHeight: isMaximized ? '850px' : '550px' }}
+                          className="w-full document-page paper-a4 rounded-lg sm:rounded-xl border border-slate-300/40 relative bg-white text-slate-900 font-marathi text-sm md:text-base leading-relaxed selection:bg-indigo-100 shadow-lg sm:shadow-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 overflow-visible shrink-0 break-words"
+                          style={{ minHeight: isMaximized ? '72dvh' : '320px' }}
                         />
 
                         {/* Dynamic Natural Page Break Indicators (simple dashed line) */}
@@ -2106,74 +2134,95 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                   ) : (
                     <textarea
                       ref={bodyTextAreaRef}
-                      rows={isMaximized ? 28 : 20}
+                      rows={isMaximized ? 28 : 16}
                       value={templateText}
                       onChange={(e) => setTemplateText(e.target.value)}
                       placeholder={`समक्ष : {courtCity} येथील {courtName} यांचे कोर्टात...\n\n{party1Name} ....... अर्जदार क्र. १\n\nविरुद्ध\n\n{party2Name} ....... अर्जदार क्र. २`}
-                      className="w-full flex-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-b-xl rounded-t-none p-4 text-slate-900 dark:text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed resize-y"
+                      className="w-full flex-1 min-h-[240px] bg-white dark:bg-slate-950 border border-t-0 border-slate-300 dark:border-slate-800 rounded-b-xl rounded-t-none p-3 sm:p-4 text-slate-900 dark:text-slate-100 font-mono text-xs sm:text-[13px] focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed resize-none sm:resize-y"
                     />
                   )}
                 </div>
 
-                {/* Right Placeholders & Fields Sidebar */}
+                {/* Right Placeholders & Fields Sidebar (bottom-sheet overlay on mobile/tablet; side panel on lg+) */}
                 {isSidebarOpen && (
-                  <div className="w-72 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-col shadow-inner shrink-0 min-h-0 h-full overflow-hidden">
-                    <div className="mb-2.5">
-                      <div className="flex items-center justify-between mb-1">
-                        <h4 className="font-semibold text-slate-900 dark:text-white text-xs">Available Fields & Placeholders</h4>
-                        <span className="text-[10px] text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded font-mono border border-indigo-200 dark:border-indigo-800">
-                          {allAvailablePlaceholders.length}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-2">Click any field to insert at cursor:</p>
-
-                      {/* Filter Search */}
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={placeholderSearch}
-                          onChange={(e) => setPlaceholderSearch(e.target.value)}
-                          placeholder="Search field or placeholder..."
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg pl-7 pr-2 py-1.5 text-slate-900 dark:text-slate-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400"
-                        />
-                        <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2 top-2" />
-                      </div>
-                    </div>
-
-                    {/* Placeholders List */}
-                    <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-                      {filteredPlaceholderGroups.map((group) => (
-                        <div key={group.title} className="space-y-1">
-                          <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-1">
-                            {group.title}
+                  <>
+                    <div
+                      onClick={() => setIsSidebarOpen(false)}
+                      className="lg:hidden fixed inset-0 bg-black/40 z-30"
+                      aria-hidden="true"
+                    />
+                    <div className="fixed lg:static inset-x-0 bottom-0 lg:inset-auto h-[62dvh] lg:h-full w-full lg:w-72 z-40 lg:z-auto bg-white dark:bg-slate-950 border-t lg:border border-slate-200 dark:border-slate-800 rounded-t-2xl lg:rounded-xl p-3 flex flex-col shadow-2xl lg:shadow-inner shrink-0 min-h-0 overflow-hidden">
+                      <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2 lg:hidden shrink-0" aria-hidden="true" />
+                      <div className="mb-2.5 shrink-0">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <h4 className="font-semibold text-slate-900 dark:text-white text-xs truncate">Available Fields &amp; Placeholders</h4>
+                            <span className="text-[10px] text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded font-mono border border-indigo-200 dark:border-indigo-800 shrink-0">
+                              {allAvailablePlaceholders.length}
+                            </span>
                           </div>
-                          <div className="flex flex-col gap-1">
-                            {group.items.map((ph) => {
-                              const isCustom = fields.some((f) => f.key === ph);
-                              return (
-                                <button
-                                  key={ph}
-                                  type="button"
-                                  onClick={() => insertPlaceholderAtCursor(ph)}
-                                  className={`w-full text-left px-2 py-1 rounded-md border font-mono text-[10px] flex items-center justify-between group transition ${
-                                    isCustom
-                                      ? 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/90 border-indigo-200 dark:border-indigo-700/60 text-indigo-700 dark:text-indigo-300'
-                                      : 'bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-                                  }`}
-                                  title={`Click to insert {${ph}} at cursor`}
-                                >
-                                  <span className="truncate">{`{${ph}}`}</span>
-                                  <span className="text-[9px] opacity-0 group-hover:opacity-100 text-indigo-600 dark:text-indigo-400 font-bold transition">
-                                    +Insert
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setIsSidebarOpen(false)}
+                            aria-label="Close fields panel"
+                            className="lg:hidden min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         </div>
-                      ))}
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-2">Tap any field to insert at cursor:</p>
+
+                        {/* Filter Search */}
+                        <div className="relative">
+                          <input
+                            type="search"
+                            value={placeholderSearch}
+                            onChange={(e) => setPlaceholderSearch(e.target.value)}
+                            placeholder="Search field or placeholder..."
+                            className="w-full min-h-[36px] bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg pl-7 pr-2 py-1.5 text-slate-900 dark:text-slate-200 text-xs lg:text-[11px] focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400"
+                          />
+                          <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      {/* Placeholders List */}
+                      <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+                        {filteredPlaceholderGroups.map((group) => (
+                          <div key={group.title} className="space-y-1">
+                            <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-1">
+                              {group.title}
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              {group.items.map((ph) => {
+                                const isCustom = fields.some((f) => f.key === ph);
+                                return (
+                                  <button
+                                    key={ph}
+                                    type="button"
+                                    onClick={() => {
+                                      insertPlaceholderAtCursor(ph);
+                                      if (window.innerWidth < 1024) setIsSidebarOpen(false);
+                                    }}
+                                    className={`w-full min-h-[34px] lg:min-h-0 text-left px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-md border font-mono text-[11px] lg:text-[10px] flex items-center justify-between group transition ${
+                                      isCustom
+                                        ? 'bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/90 border-indigo-200 dark:border-indigo-700/60 text-indigo-700 dark:text-indigo-300'
+                                        : 'bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                                    }`}
+                                    title={`Click to insert {${ph}} at cursor`}
+                                  >
+                                    <span className="truncate">{`{${ph}}`}</span>
+                                    <span className="text-[10px] lg:text-[9px] opacity-70 lg:opacity-0 group-hover:opacity-100 text-indigo-600 dark:text-indigo-400 font-bold transition shrink-0 ml-2">
+                                      +Insert
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
             </div>
@@ -2511,11 +2560,11 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/80 flex items-center justify-between shrink-0">
+        <div className="px-3 sm:px-6 py-2.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/80 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium transition"
+            className="min-h-[40px] px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium transition"
           >
             Cancel
           </button>
@@ -2523,10 +2572,10 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}
-            className="px-6 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-medium flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition"
+            className="min-h-[40px] px-4 sm:px-6 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-medium flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition whitespace-nowrap"
           >
-            <Save className="w-4 h-4" />
-            {isSaving ? 'Saving Template...' : isEditing ? 'Save Changes' : 'Create Template'}
+            <Save className="w-4 h-4 shrink-0" />
+            {isSaving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Template'}
           </button>
         </div>
       </div>
