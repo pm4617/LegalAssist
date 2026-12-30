@@ -1177,21 +1177,19 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
               type="button"
               onClick={() => editorFileInputRef.current?.click()}
               className="shrink-0 min-h-[34px] px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-              title="Import Template JSON (Automatically creates Form Input Fields)"
+              title="Import Json Format Template (Automatically creates Form Input Fields)"
             >
               <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>Import</span>
-              <span className="hidden md:inline">JSON</span>
+              <span>Import Json Format Template</span>
             </button>
             <button
               type="button"
               onClick={handleExportJSON}
               className="shrink-0 min-h-[34px] px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-              title="Export Template JSON file"
+              title="Export Json Format Template"
             >
               <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Export</span>
-              <span className="hidden md:inline">JSON</span>
+              <span>Export Json Format Template</span>
             </button>
 
             {/* Maximize / Restore Toggle */}

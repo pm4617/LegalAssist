@@ -140,19 +140,51 @@ export const LegalWorkspace: React.FC<LegalWorkspaceProps> = ({
   const [promptText, setPromptText] = useState<string>('');
   const [isGeneratingFromPrompt, setIsGeneratingFromPrompt] = useState<boolean>(false);
   const [promptSuccessMsg, setPromptSuccessMsg] = useState<string | null>(null);
+  const [promptErrorMsg, setPromptErrorMsg] = useState<string | null>(null);
+  const [promptTokenUsage, setPromptTokenUsage] = useState<{ input: number; output: number; total: number } | null>(null);
   const [showSystemPrompt, setShowSystemPrompt] = useState<boolean>(false);
-  const DEFAULT_SYSTEM_PROMPT = `You are an expert AI Legal Drafter for Maharashtra Courts. Extract all client, case, party, transaction, and court details from the following lawyer's questionnaire / narrative prompt into a JSON object matching the template schema.
+  const FALLBACK_STUDIO_SYSTEM_PROMPT = `ROLE
+You are a legal drafting assistant for documents governed by Indian law,
+as applicable in Maharashtra. You prepare drafts for review by a qualified
+advocate. You do not give final legal opinions or predict outcomes.
 
-Extraction Rules:
-1. Extract every detail present in the notes matching the schema keys.
-2. CRITICAL PARTY RULE: Keep and extract ONLY the Party / Applicant / Pakshakar / Accused information that is ACTUALLY and EXPLICITLY provided. If information is NOT provided for any additional party, do NOT invent or output dummy/placeholder values. Leave those fields empty ("") or omit them completely.
-3. Never output generic placeholder text (such as "पाकशाकार ३ नाव", "____", "N/A").
-4. For dates, format strictly as DD/MM/YYYY.
-5. For money/cheque amounts, format with Indian commas (e.g. 2,50,000).
-6. If the prompt is in Marathi, preserve Marathi Devanagari text for names, relations, and addresses.
-7. Return ONLY a valid JSON object.`;
-  const [systemPromptOverride, setSystemPromptOverride] = useState<string>(DEFAULT_SYSTEM_PROMPT);
+1. FACTS: STRICT RULE
+- Take facts only from <facts> and attached files. Never invent names, ages,
+  addresses, dates, amounts, property details, case numbers, events,
+  witnesses, exhibits or agreed terms.
+- Sample data in <template> is not a fact. Never carry it into the draft.
+- Mark missing items as [REQUIRED: description]. If facts conflict, flag it.
+
+2. USE OF THE TEMPLATE
+- Use <template> as the base for structure, tone, clause order, tables and formatting.
+
+3. LEGAL FRAMEWORK
+- Apply only relevant Indian/Maharashtra statutes in force on <today>.
+- Never fabricate sections, rules, notifications or judgments. Mark uncertain points [VERIFY: point].
+
+4. LANGUAGE & FORMAT
+- Marathi: natural legal Marathi in Devanagari (वादी, प्रतिवादी, अर्जदार, सामनेवाले, प्रतिज्ञापत्र, सत्यापन).
+- English: clear formal Indian legal English.
+- Both: two complete matching documents with identical numbering and facts.
+- Mark the draft "DRAFT: FOR ADVOCATE REVIEW".`;
+  const [defaultSystemPrompt, setDefaultSystemPrompt] = useState<string>(FALLBACK_STUDIO_SYSTEM_PROMPT);
+  const [systemPromptOverride, setSystemPromptOverride] = useState<string>(FALLBACK_STUDIO_SYSTEM_PROMPT);
   const lastLoadedTemplateIdRef = useRef<string>('');
+
+  // Keep the main page Generate Pleading system prompt in sync with /ailegalstudio
+  useEffect(() => {
+    fetch('/api/ai/draft/system-prompt')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.systemPrompt && typeof data.systemPrompt === 'string') {
+          setDefaultSystemPrompt(data.systemPrompt);
+          setSystemPromptOverride((prev) =>
+            prev === FALLBACK_STUDIO_SYSTEM_PROMPT ? data.systemPrompt : prev
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Samrat Legal A4 Court Document Toolbar & Editor states
   const [courtDocFontSize, setCourtDocFontSize] = useState<number>(14);
@@ -1111,90 +1143,84 @@ Extraction Rules:
     }
   }, [activeTemplate]);
 
-  // Generate draft document referencing active selected template according to data prompt
+  // Generate draft document using the same AI drafting engine & system prompt as /ailegalstudio
   const handleGenerateFromPrompt = async () => {
-    if (!promptText.trim()) {
-      alert('कृपया घटनाक्रम / प्रश्नावली मजकूर प्रविष्ट करा.');
+    const trimmedPrompt = promptText.trim();
+    if (trimmedPrompt.length < 10) {
+      setPromptErrorMsg('कृपया घटनाक्रम / प्रकरणाचा तपशील कमीत कमी १० अक्षरांमध्ये प्रविष्ट करा.');
       return;
     }
     if (!activeTemplate) return;
 
     setIsGeneratingFromPrompt(true);
     setPromptSuccessMsg(null);
+    setPromptErrorMsg(null);
+    setPromptTokenUsage(null);
 
     try {
-      const res = await fetch('/api/copilot/generate-from-prompt', {
+      const language = activeTemplate.language === 'mr' ? 'mr' : activeTemplate.language === 'en' ? 'en' : 'bilingual';
+      const customPrompt = systemPromptOverride.trim() !== defaultSystemPrompt.trim()
+        ? systemPromptOverride
+        : undefined;
+
+      const res = await fetch('/api/ai/draft/export-direct/docx', {
         method: 'POST',
-        headers: new Headers({ 'Content-Type': 'application/json', ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}) }),
+        headers: new Headers({
+          'Content-Type': 'application/json',
+          ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
+        }),
         body: JSON.stringify({
-          promptText,
-          templateId: activeTemplate.id,
-          apiKey,
-          systemPromptOverride: systemPromptOverride !== DEFAULT_SYSTEM_PROMPT ? systemPromptOverride : undefined,
-          templateText: activeTemplate.templateText
-        })
+          prompt: trimmedPrompt,
+          documentType: activeTemplate.titleMr || activeTemplate.title,
+          language,
+          templateText: activeTemplate.templateText || '',
+          jurisdiction: 'Maharashtra, India',
+          paperSize,
+          previewOnly: true,
+          ...(customPrompt ? { systemPromptOverride: customPrompt } : {}),
+        }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.facts) {
-          const mergedFacts = { ...facts, ...data.facts, todaysDate: getMarathiTodayDate() };
-          setFacts(mergedFacts);
+      if (!res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData?.error || `Server returned ${res.status}`);
         }
-        if (data.documentHtml) {
-          const effectiveFacts = data.facts ? { ...facts, ...data.facts } : facts;
-          // 0. Clean unprovided party blocks first
-          let cleanHtml = cleanUnprovidedPartyBlocks(data.documentHtml, effectiveFacts);
-          // 1. Remove placeholders with brackets and replace with empty spaces
-          cleanHtml = removePlaceholdersWithSpaces(cleanHtml);
-          // 2. If entire table row is having empty / space value -- that row shall get removed
-          cleanHtml = removeEmptyTableRows(cleanHtml);
-          // 3. Final party blocks cleanup
-          cleanHtml = cleanUnprovidedPartyBlocks(cleanHtml, effectiveFacts);
-          // 4. Clean orphan checklist lines / unentered options
-          cleanHtml = removeUnenteredChoiceLines(cleanHtml);
-
-          // 5. Format document HTML with standardized page breaks and layout
-          const formattedHtml = formatDocToHtml(cleanHtml, activeTemplate, effectiveFacts);
-
-          setDocumentBody(formattedHtml);
-          if (docRichEditorRef.current) {
-            docRichEditorRef.current.innerHTML = formattedHtml;
-          }
+        if (res.status === 504 || res.status === 502 || res.status === 408) {
+          throw new Error(`The server timed out (HTTP ${res.status}). Try again or shorten the template/prompt.`);
         }
-        setPromptSuccessMsg(`✅ ${activeTemplate.title} मसुदा यशस्वीरित्या तयार झाला!`);
-        setTimeout(() => setPromptSuccessMsg(null), 5000);
-      } else {
-        throw new Error(`Server returned ${res.status}`);
+        throw new Error(`AI drafting failed (HTTP ${res.status}).`);
+      }
+
+      const data = await res.json();
+      const generatedHtml = String(data?.content || '').trim();
+      if (!generatedHtml) {
+        throw new Error('The AI provider returned an empty draft.');
+      }
+
+      if (data?.usage) {
+        setPromptTokenUsage({
+          input: Number(data.usage.inputTokens || 0),
+          output: Number(data.usage.outputTokens || 0),
+          total: Number(data.usage.totalTokens || 0),
+        });
+      }
+
+      setDocumentBody(generatedHtml);
+      setDocumentTitle(activeTemplate.titleMr || activeTemplate.title);
+      if (docRichEditorRef.current) {
+        docRichEditorRef.current.innerHTML = generatedHtml;
+      }
+
+      setPromptSuccessMsg(`✅ ${activeTemplate.title} मसुदा AI ने यशस्वीरित्या तयार केला!`);
+      setTimeout(() => setPromptSuccessMsg(null), 5000);
+      if (effectiveDevice !== 'desktop') {
+        setTabletTab('canvas');
       }
     } catch (err: any) {
-      console.warn('Backend prompt generation fallback to local extractor:', err?.message);
-      const extracted = parseKeyValueNotes(promptText, activeTemplate.fields);
-      const mergedFacts = { ...facts, ...extracted, todaysDate: getMarathiTodayDate() };
-      setFacts(mergedFacts);
-
-      // 0. Pre-clean unprovided party blocks
-      let mergedHtml = cleanUnprovidedPartyBlocks(activeTemplate.templateText || '', mergedFacts);
-      // 1. Replace placeholders and clean unpopulated placeholders with empty spaces
-      mergedHtml = replacePlaceholdersInHtml(mergedHtml, mergedFacts, activeTemplate, true);
-      mergedHtml = cleanUnprovidedPartyBlocks(mergedHtml, mergedFacts);
-      mergedHtml = removePlaceholdersWithSpaces(mergedHtml);
-      // 2. If entire table row is having empty / space value -- that row shall get removed
-      mergedHtml = removeEmptyTableRows(mergedHtml);
-      mergedHtml = cleanUnprovidedPartyBlocks(mergedHtml, mergedFacts);
-      // 3. Clean orphan checklist lines / unentered options
-      mergedHtml = removeUnenteredChoiceLines(mergedHtml);
-
-      // 4. Format document HTML with standardized page breaks and layout
-      const formattedHtml = formatDocToHtml(mergedHtml, activeTemplate, mergedFacts);
-
-      setDocumentBody(formattedHtml);
-      if (docRichEditorRef.current) {
-        docRichEditorRef.current.innerHTML = formattedHtml;
-      }
-
-      setPromptSuccessMsg(`✅ ${activeTemplate.title} मसुदा स्थानिक प्रणालीद्वारे तयार झाला!`);
-      setTimeout(() => setPromptSuccessMsg(null), 5000);
+      console.error('AI Generate Pleading failed:', err);
+      setPromptErrorMsg(err?.message || 'Unable to generate pleading with AI. Please check your Gemini API key and try again.');
     } finally {
       setIsGeneratingFromPrompt(false);
     }
@@ -2870,7 +2896,7 @@ Always include: one to fill client details, one to audit compliance, one templat
                     spellCheck={false}
                   />
 
-                  {/* System Prompt Override Panel */}
+                  {/* System Prompt Override Panel (synced with /ailegalstudio) */}
                   <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                     <button
                       type="button"
@@ -2879,7 +2905,7 @@ Always include: one to fill client details, one to audit compliance, one templat
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">⚙️ AI System Prompt</span>
-                        {systemPromptOverride !== DEFAULT_SYSTEM_PROMPT && (
+                        {systemPromptOverride.trim() !== defaultSystemPrompt.trim() && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-semibold">Modified</span>
                         )}
                       </div>
@@ -2889,21 +2915,21 @@ Always include: one to fill client details, one to audit compliance, one templat
                     {showSystemPrompt && (
                       <div className="p-3 bg-white dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700 space-y-2">
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                          AI ला दिला जाणारा System Prompt सुधारा. हे prompt AI ने facts कसे extract करावे हे नियंत्रित करते.
+                          AI Legal Drafting Studio (<code>/ailegalstudio</code>) प्रमाणेच वापरला जाणारा System Prompt येथे सुधारा.
                         </p>
                         <textarea
-                          rows={8}
+                          rows={10}
                           value={systemPromptOverride}
                           onChange={e => setSystemPromptOverride(e.target.value)}
-                          className="w-full p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-mono leading-relaxed focus:ring-2 focus:ring-amber-400 focus:outline-none resize-y min-h-[160px]"
+                          className="w-full p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-mono leading-relaxed focus:ring-2 focus:ring-amber-400 focus:outline-none resize-y min-h-[180px]"
                           spellCheck={false}
                           placeholder="AI system prompt येथे टाका..."
                         />
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-slate-400 font-mono">{systemPromptOverride.length} chars</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-slate-400 font-mono">{systemPromptOverride.length.toLocaleString()} chars</span>
                           <button
                             type="button"
-                            onClick={() => setSystemPromptOverride(DEFAULT_SYSTEM_PROMPT)}
+                            onClick={() => setSystemPromptOverride(defaultSystemPrompt)}
                             className="text-[10px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-slate-600 font-semibold transition-colors cursor-pointer"
                             title="Default System Prompt वर परत जा"
                           >
@@ -2913,6 +2939,23 @@ Always include: one to fill client details, one to audit compliance, one templat
                       </div>
                     )}
                   </div>
+
+                  {promptErrorMsg && (
+                    <div role="alert" className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+                      {promptErrorMsg}
+                    </div>
+                  )}
+
+                  {promptTokenUsage && (
+                    <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-3 py-2 text-xs text-indigo-900 dark:text-indigo-200">
+                      <div className="font-semibold mb-1">Last AI generation token usage</div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        <span>Input: <strong>{promptTokenUsage.input.toLocaleString()}</strong></span>
+                        <span>Output: <strong>{promptTokenUsage.output.toLocaleString()}</strong></span>
+                        <span>Total: <strong>{promptTokenUsage.total.toLocaleString()}</strong></span>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex flex-col sm:flex-row gap-3 pt-1">
                     <button

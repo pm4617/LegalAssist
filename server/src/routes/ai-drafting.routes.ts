@@ -151,6 +151,10 @@ router.get('/config', (_req: Request, res: Response) => {
   res.json({ authConfigured: Boolean(url && anonKey), supabaseUrl: url, supabaseAnonKey: anonKey });
 });
 
+router.get('/system-prompt', (_req: Request, res: Response) => {
+  res.json({ systemPrompt: DIRECT_DOCX_SYSTEM_PROMPT, model: MODEL });
+});
+
 const requestWindows = new Map<string, { count: number; resetAt: number }>();
 function aiRateLimit(req: Request, res: Response, next: NextFunction) {
   const key = req.authUser?.id || req.ip || req.socket.remoteAddress || 'unknown';
@@ -1010,6 +1014,7 @@ async function directExportHandler(req: Request, res: Response) {
   const jurisdiction = textField(req.body?.jurisdiction, 500) || 'India';
   const legalSources = textField(req.body?.legalSources, MAX_DOCUMENT_CHARS);
   const paperSize = req.body?.paperSize === 'a4' ? 'a4' : 'legal';
+  const systemPromptOverride = textField(req.body?.systemPromptOverride, 30000);
   const attachments = await parseRequestAttachments(req.body?.attachments);
   if (attachments.error) return res.status(attachments.error.status).json({ error: attachments.error.message });
   if (prompt.length < 10 && !attachments.hasContent) {
@@ -1203,8 +1208,9 @@ Do not add Markdown fences or explanatory text outside the JSON.
   try {
     const needsFamilyTree = hasFamilyTreePlaceholder(templateText);
     const geminiKey = process.env.GEMINI_API_KEY || req.header('x-gemini-api-key');
+    const activeSystemPrompt = systemPromptOverride || DIRECT_DOCX_SYSTEM_PROMPT;
     const [generated, familyTreeResult] = await Promise.all([
-      generateContentWithUsage(req, instruction, DIRECT_DOCX_SYSTEM_PROMPT, attachments.inlineParts),
+      generateContentWithUsage(req, instruction, activeSystemPrompt, attachments.inlineParts),
       needsFamilyTree
         ? familyTreeService.generateWithAi(combinedFacts, geminiKey).catch((err) => {
             console.warn('[ai-drafting] family tree generation skipped:', err?.message || err);
